@@ -1,0 +1,2644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>PENGUIN DROP // INFINITE ANIME DOWNHILL</title>
+<meta name="description" content="Infinite anime cel-shaded downhill skateboarding game. Carve through changing mountain biomes, dodge obstacles, grind sky-rails, and gather as many pizzas as you can before you fall.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23101326'/><polygon points='16,4 28,27 4,27' fill='%23FFD21E' stroke='%23101326' stroke-width='2'/><rect x='4' y='24' width='24' height='4' fill='%23F97316'/><rect x='13' y='15' width='5' height='5' fill='%23E11D48'/></svg>">
+<style>
+  :root {
+    --ink: #0D1021;
+    --panel: rgba(14, 17, 34, 0.90);
+    --paper: #FFFBF0;
+    --gold: #FFD21E;
+    --crimson: #FF3358;
+    --cyan: #18E2F5;
+    --mint: #24E07C;
+    --orange: #FF7A1A;
+    --sakura: #FF7EB6;
+    --muted: #A7B7D9;
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; border-radius: 0 !important; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: #101326;
+    font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
+    color: var(--paper);
+  }
+  canvas#c { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: grab; }
+  canvas#c:active { cursor: grabbing; }
+
+  #hud {
+    position: fixed; inset: 0; pointer-events: none; z-index: 10;
+    padding: 14px 16px;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .hud-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+
+  /* Crisp Anime Manga Ink Panels — Square, Flat Colors, Zero Gradients */
+  .manga-panel {
+    background: var(--panel);
+    border: 2.5px solid var(--ink);
+    outline: 2px solid var(--paper);
+    outline-offset: -4.5px;
+    padding: 10px 14px;
+    box-shadow: 5px 5px 0 var(--ink);
+  }
+  .brand-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    border-bottom: 2px solid var(--gold);
+    padding-bottom: 5px; margin-bottom: 8px;
+  }
+  .brand-title { font-size: 13px; font-weight: 900; letter-spacing: 2px; color: var(--paper); }
+  .brand-jp { font-size: 11px; font-weight: 900; color: var(--sakura); letter-spacing: 1px; }
+
+  .pizza-hero { display: flex; align-items: baseline; gap: 10px; }
+  .pizza-count {
+    font-size: 38px; font-weight: 900; line-height: 0.95;
+    color: var(--gold); font-variant-numeric: tabular-nums;
+    text-shadow: 3px 3px 0 var(--ink);
+  }
+  .pizza-label { font-size: 12px; font-weight: 900; color: var(--orange); letter-spacing: 1.5px; }
+  .pizza-streak {
+    margin-left: auto; font-size: 12px; font-weight: 900; padding: 2px 6px;
+    background: var(--crimson); color: var(--paper); border: 2px solid var(--ink);
+    display: none;
+  }
+  .pizza-streak.show { display: inline-block; }
+
+  .stats-grid { display: grid; grid-template-columns: repeat(3, minmax(64px, auto)); gap: 4px 12px; margin-top: 8px; }
+  .stat-label { color: var(--muted); font-size: 9px; font-weight: 800; letter-spacing: 1px; }
+  .stat-val { font-size: 14px; font-weight: 900; color: var(--paper); font-variant-numeric: tabular-nums; }
+  .stat-val.cyan { color: var(--cyan); }
+  .stat-val.gold { color: var(--gold); }
+  .stat-val.mint { color: var(--mint); }
+
+  .hud-center-top {
+    display: flex; flex-direction: column; align-items: center; gap: 7px;
+    flex: 1; max-width: 480px; margin: 0 auto;
+  }
+  #zone-banner {
+    background: var(--paper); color: var(--ink);
+    border: 3px solid var(--ink);
+    box-shadow: 5px 5px 0 var(--ink);
+    padding: 5px 14px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  #zone-tag {
+    background: var(--crimson); color: var(--paper);
+    font-size: 10px; font-weight: 900; letter-spacing: 1.2px; padding: 2px 6px;
+    border: 2px solid var(--ink);
+  }
+  #zone-name { font-size: 13px; font-weight: 900; letter-spacing: 1.5px; color: var(--ink); }
+  #zone-jp { font-size: 11px; font-weight: 900; color: #475569; }
+  #zone-banner.flash { animation: stampIn 0.28s ease-out; }
+
+  #callout-stack { display: flex; flex-direction: column; align-items: center; gap: 5px; min-height: 40px; }
+  .callout {
+    font-size: 14px; font-weight: 900; letter-spacing: 1.4px; padding: 4px 12px;
+    border: 2.5px solid var(--ink);
+    box-shadow: 4px 4px 0 var(--ink);
+    animation: stampIn 0.14s ease-out;
+  }
+  .callout.pizza { background: var(--gold); color: var(--ink); }
+  .callout.air   { background: var(--cyan); color: var(--ink); }
+  .callout.close { background: var(--crimson); color: var(--paper); }
+  .callout.grind { background: var(--mint); color: var(--ink); }
+  .callout.bonk  { background: var(--sakura); color: var(--ink); }
+  .callout.warn  { background: var(--orange); color: var(--ink); }
+  @keyframes stampIn { 0% { transform: scale(1.25) translateY(-4px); opacity: 0; } 100% { transform: scale(1) translateY(0); opacity: 1; } }
+
+  .hud-right-top { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: auto; }
+  .btn-row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .hud-btn {
+    pointer-events: auto; cursor: pointer;
+    background: var(--panel); color: var(--paper);
+    border: 2.5px solid var(--ink);
+    outline: 1.5px solid rgba(255, 251, 240, 0.55);
+    outline-offset: -4px;
+    padding: 6px 10px;
+    font-family: inherit; font-size: 11px; font-weight: 900; letter-spacing: 0.9px;
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+  .hud-btn:hover { background: #1D254A; outline-color: var(--cyan); }
+  .hud-btn:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
+  .hud-btn.active { background: var(--mint); color: var(--ink); outline-color: var(--ink); }
+
+  .hud-bottom { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+  .bottom-left { display: flex; flex-direction: column; gap: 8px; max-width: 470px; }
+  #controls-panel { font-size: 11px; line-height: 1.65; color: var(--paper); padding: 10px 13px; }
+  #controls-panel b { color: var(--gold); }
+  #controls-panel.hidden { display: none; }
+
+  .speed-rank-panel { display: flex; align-items: center; gap: 14px; padding: 9px 14px; width: fit-content; }
+  .speed-num { font-size: 28px; font-weight: 900; line-height: 1; color: var(--paper); font-variant-numeric: tabular-nums; }
+  .speed-unit { font-size: 10px; font-weight: 800; color: var(--muted); letter-spacing: 1px; margin-top: 2px; }
+
+  .boost-wrap { padding-left: 12px; border-left: 2px solid rgba(255,251,240,0.28); width: 158px; }
+  .boost-head { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; font-size: 10px; font-weight: 900; color: var(--cyan); letter-spacing: 0.8px; margin-bottom: 4px; }
+  .boost-track { height: 10px; background: #1E2440; border: 2px solid var(--ink); outline: 1px solid rgba(255,251,240,0.5); }
+  #boost-fill { height: 100%; width: 0%; background: var(--cyan); transition: width 0.05s linear; }
+  #boost-fill.ready { background: var(--gold); }
+  #boost-fill.overdrive { background: var(--crimson); }
+
+  .rank-wrap { display: flex; align-items: center; gap: 8px; padding-left: 12px; border-left: 2px solid rgba(255,251,240,0.28); }
+  #rank-letter {
+    width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
+    font-size: 23px; font-weight: 900; background: #1E2440; border: 2.5px solid var(--ink);
+    outline: 2px solid #94A3B8; outline-offset: -4px; color: #CBD5E1;
+  }
+  #rank-letter.rank-D { background: #0C4A6E; outline-color: var(--cyan); color: #E0F2FE; }
+  #rank-letter.rank-C { background: #14532D; outline-color: var(--mint); color: #DCFCE7; }
+  #rank-letter.rank-B { background: #164E63; outline-color: var(--cyan); color: #CFFAFE; }
+  #rank-letter.rank-A { background: var(--gold); outline-color: var(--ink); color: var(--ink); }
+  #rank-letter.rank-S { background: var(--crimson); outline-color: var(--gold); color: var(--paper); }
+
+  /* Manga Impact Wipeout Banner & Run Summary Overlay */
+  #wipeout-flash {
+    position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 30;
+    background: var(--crimson); color: var(--paper);
+    border: 4px solid var(--ink); outline: 3px solid var(--gold); outline-offset: -7px;
+    padding: 12px 28px; text-align: center;
+    box-shadow: 9px 9px 0 var(--ink);
+    display: none; pointer-events: none;
+  }
+  #wipeout-flash.show { display: block; animation: stampIn 0.16s ease-out; }
+  .wipeout-big { font-size: 52px; font-weight: 900; letter-spacing: 3px; line-height: 1; }
+  .wipeout-reason { font-size: 13px; font-weight: 900; color: var(--gold); letter-spacing: 1.8px; margin-top: 4px; }
+
+  #summary-overlay {
+    display: none; position: fixed; inset: 0; z-index: 40;
+    background: rgba(13, 16, 33, 0.72);
+    align-items: center; justify-content: center; pointer-events: auto;
+  }
+  #summary-overlay.show { display: flex; }
+  .summary-card {
+    background: var(--paper); color: var(--ink);
+    border: 4px solid var(--ink);
+    box-shadow: 10px 10px 0 var(--ink);
+    padding: 22px 28px; min-width: 370px; max-width: 92vw; text-align: center;
+  }
+  .summary-kicker {
+    display: inline-block; background: var(--crimson); color: var(--paper);
+    border: 2px solid var(--ink); padding: 2px 10px;
+    font-size: 11px; font-weight: 900; letter-spacing: 1.5px; margin-bottom: 8px;
+  }
+  .summary-title { font-size: 38px; font-weight: 900; letter-spacing: 2px; line-height: 1; color: var(--ink); }
+  .summary-pizzas {
+    margin: 12px 0 4px; font-size: 52px; font-weight: 900; line-height: 1;
+    color: var(--orange); text-shadow: 3px 3px 0 var(--ink);
+  }
+  .summary-sub { font-size: 12px; font-weight: 900; letter-spacing: 1.6px; color: #334155; margin-bottom: 14px; }
+  .new-best-tag {
+    display: none; margin: 0 auto 12px; width: fit-content;
+    background: var(--gold); color: var(--ink); border: 2px solid var(--ink);
+    padding: 3px 10px; font-size: 11px; font-weight: 900; letter-spacing: 1.5px;
+  }
+  .new-best-tag.show { display: block; }
+  .summary-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px;
+    text-align: left; padding: 12px 14px; margin-bottom: 16px;
+    background: #101326; color: var(--paper); border: 3px solid var(--ink);
+  }
+  .summary-btn {
+    cursor: pointer; font-family: inherit; font-size: 14px; font-weight: 900; letter-spacing: 1.8px;
+    padding: 11px 24px; background: var(--mint); color: var(--ink);
+    border: 3px solid var(--ink); box-shadow: 5px 5px 0 var(--ink);
+  }
+  .summary-btn:hover { background: var(--gold); }
+  .summary-btn:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
+
+  #err { position: fixed; left: 16px; bottom: 16px; right: 16px; color: #ffb4b4; z-index: 99; font-size: 13px; white-space: pre-wrap; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div class="hud-top">
+    <div class="manga-panel">
+      <div class="brand-row">
+        <div class="brand-title">PENGUIN DROP</div>
+        <div class="brand-jp">無限ダウンヒル</div>
+      </div>
+      <div class="pizza-hero">
+        <div class="pizza-count" id="val-pizzas">0</div>
+        <div class="pizza-label">PIZZAS</div>
+        <div class="pizza-streak" id="val-streak">x2</div>
+      </div>
+      <div class="stats-grid">
+        <div><div class="stat-label">DISTANCE</div><div class="stat-val cyan" id="val-dist">0m</div></div>
+        <div><div class="stat-label">BEST</div><div class="stat-val gold" id="val-best">0</div></div>
+        <div><div class="stat-label">ZONE</div><div class="stat-val mint" id="val-zone">01</div></div>
+      </div>
+    </div>
+
+    <div class="hud-center-top">
+      <div id="zone-banner">
+        <span id="zone-tag">ZONE 01</span>
+        <span id="zone-name">ALPINE POWDER SUMMIT</span>
+        <span id="zone-jp">白銀サミット</span>
+      </div>
+      <div id="callout-stack"></div>
+    </div>
+
+    <div class="hud-right-top">
+      <div class="btn-row">
+        <button class="hud-btn active" id="btn-sfx">SFX ON</button>
+        <button class="hud-btn" id="btn-beat">BEAT OFF</button>
+        <button class="hud-btn" id="btn-outfit">OUTFIT (O)</button>
+        <button class="hud-btn" id="btn-help">CONTROLS (H)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="hud-bottom">
+    <div class="bottom-left">
+      <div class="manga-panel hidden" id="controls-panel">
+        <b>A / D</b> Carve &nbsp;•&nbsp; <b>W</b> Aero Tuck (Faster) &nbsp;•&nbsp; <b>S</b> Brake / Check Speed<br>
+        <b>SHIFT + A/D</b> Hard Carve Slide (+Turbo) &nbsp;•&nbsp; <b>SPACE</b> Ollie Over Hurdles &amp; Gaps<br>
+        <b>J</b> Air Kickflip (+Turbo) &nbsp;•&nbsp; <b>G</b> Grind Rails &nbsp;•&nbsp; <b>E / F</b> Anime Overdrive<br>
+        <b>O</b> Swap Skater Outfit &nbsp;•&nbsp; <b>R</b> Instant Drop-In Restart
+      </div>
+      <div class="manga-panel speed-rank-panel">
+        <div>
+          <div class="speed-num" id="val-speed">0</div>
+          <div class="speed-unit">MPH</div>
+        </div>
+        <div class="boost-wrap">
+          <div class="boost-head"><span>TURBO</span><span id="boost-label">30%</span></div>
+          <div class="boost-track"><div id="boost-fill"></div></div>
+        </div>
+        <div class="rank-wrap">
+          <div id="rank-letter">F</div>
+        </div>
+      </div>
+    </div>
+    <div></div>
+  </div>
+</div>
+
+<div id="wipeout-flash">
+  <div class="wipeout-big">WIPEOUT!</div>
+  <div class="wipeout-reason" id="wipeout-reason">CRASHED!</div>
+</div>
+
+<div id="summary-overlay">
+  <div class="summary-card">
+    <div class="summary-kicker" id="sum-reason">FELL OFF THE MOUNTAIN</div>
+    <div class="summary-title">RUN OVER!</div>
+    <div class="summary-pizzas" id="sum-pizzas">0</div>
+    <div class="summary-sub">PIZZAS GATHERED BEFORE FALLING</div>
+    <div class="new-best-tag" id="sum-best-badge">NEW PERSONAL RECORD!</div>
+    <div class="summary-grid">
+      <div><div class="stat-label">DISTANCE</div><div class="stat-val cyan" id="sum-dist">0m</div></div>
+      <div><div class="stat-label">TOP SPEED</div><div class="stat-val gold" id="sum-speed">0 MPH</div></div>
+      <div><div class="stat-label">ZONES REACHED</div><div class="stat-val mint" id="sum-zones">1</div></div>
+      <div><div class="stat-label">STYLE GRADE</div><div class="stat-val" id="sum-rank">RANK F</div></div>
+    </div>
+    <button class="summary-btn" id="btn-restart">DROP IN AGAIN (SPACE / R)</button>
+  </div>
+</div>
+
+<div id="err"></div>
+
+<script>
+(function() {
+'use strict';
+
+// ============================================================================
+// 1. PROCEDURAL ANIME ARCADE WEBAUDIO SYNTH
+// ============================================================================
+const AudioSys = (() => {
+  let ac = null, muted = false, beatOn = false, grindNode = null, beatTimer = null, beatStep = 0;
+  function ctx() {
+    if (typeof window === 'undefined') return null;
+    if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) { ac = null; } }
+    if (ac && ac.state === 'suspended') { try { ac.resume(); } catch (_) {} }
+    return ac;
+  }
+  function tone(type, f0, f1, dur, vol, delay = 0) {
+    if (muted) return;
+    const c = ctx(); if (!c) return;
+    try {
+      const t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
+      o.connect(g); g.connect(c.destination); o.type = type;
+      o.frequency.setValueAtTime(Math.max(20, f0), t);
+      if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.022, dur * 0.25));
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.start(t); o.stop(t + dur + 0.03);
+    } catch (_) {}
+  }
+  function play(id, v = 0) {
+    if (muted) return;
+    if (id === 'ollie') tone('sine', v ? 210 : 250, v ? 920 : 580, v ? 0.24 : 0.14, 0.13);
+    else if (id === 'trick') { const f = 560 + Math.min(v, 14) * 48; tone('triangle', f, f * 1.32, 0.11, 0.12); }
+    else if (id === 'boost') { tone('sawtooth', 190, 1120, 0.34, 0.13); tone('triangle', 380, 1650, 0.28, 0.10, 0.04); }
+    else if (id === 'pizza') { const f = 780 * Math.pow(1.045, Math.min(v, 22)); tone('triangle', f, f * 1.48, 0.13, 0.14); tone('sine', f * 1.5, f * 2.0, 0.09, 0.06, 0.03); }
+    else if (id === 'close') { tone('square', 940, 1480, 0.10, 0.09); tone('triangle', 1480, 1880, 0.09, 0.08, 0.05); }
+    else if (id === 'zone') { [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f * 1.02, 0.18, 0.10, i * 0.065)); }
+    else if (id === 'land') { const k = clamp((v || 300) / 760, 0.25, 1); tone('sine', 110 * k + 40, 42, 0.11, 0.13 * k); }
+    else if (id === 'scrape') { tone('sawtooth', 240, 110, 0.14, 0.11); }
+    else if (id === 'wipeout') {
+      tone('sawtooth', 260, 48, 0.42, 0.18);
+      tone('square', 180, 38, 0.35, 0.13, 0.05);
+      tone('triangle', 420, 110, 0.28, 0.11, 0.12);
+    } else if (id === 'boop') {
+      tone('sine', 140, 480, 0.16, 0.16); tone('triangle', 480, 220, 0.14, 0.11, 0.08);
+      const b0 = 0.95 + (v % 4) * 0.08;
+      tone('sawtooth', 1020 * b0, 700 * b0, 0.08, 0.09, 0.03);
+    }
+  }
+  function setGrind(on, spd) {
+    try {
+      if (!on || muted) {
+        if (grindNode) { grindNode.g.gain.setTargetAtTime(0.0001, grindNode.ac.currentTime, 0.02); try { grindNode.o.stop(grindNode.ac.currentTime + 0.08); } catch(_){} grindNode = null; }
+        return;
+      }
+      if (!grindNode) {
+        const c = ctx(); if (!c) return;
+        const o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter();
+        o.type = 'sawtooth'; f.type = 'bandpass'; f.frequency.setValueAtTime(1450, c.currentTime); f.Q.setValueAtTime(2.6, c.currentTime);
+        o.connect(f); f.connect(g); g.connect(c.destination);
+        g.gain.setValueAtTime(0.0001, c.currentTime); g.gain.exponentialRampToValueAtTime(0.055, c.currentTime + 0.04);
+        o.start(); grindNode = { ac: c, o, g, f };
+      }
+      const hz = 78 + clamp(spd, 0, 900) * 0.44;
+      grindNode.o.frequency.setTargetAtTime(hz, grindNode.ac.currentTime, 0.05);
+      grindNode.f.frequency.setTargetAtTime(980 + hz * 4.2, grindNode.ac.currentTime, 0.07);
+    } catch (_) {}
+  }
+  function tickBeat() {
+    if (!beatOn || muted) return;
+    const c = ctx(); if (!c) return;
+    // Fast anime future-funk / eurobeat downhill groove
+    const s = beatStep % 16, bar = Math.floor(beatStep / 16) % 4;
+    const root = [130.8, 146.8, 164.8, 123.5][bar];
+    if (s % 4 === 0) tone('sine', 152, 42, 0.11, 0.13);
+    if (s === 4 || s === 12) { tone('triangle', 290, 120, 0.08, 0.075); tone('square', 1020, 480, 0.04, 0.024); }
+    if (s % 2 === 1) tone('square', 4600, 2800, 0.02, 0.015);
+    if (s % 2 === 0) tone('sawtooth', root * (s === 14 ? 1.5 : 1), root, 0.09, 0.036);
+    const arp = [1, 1.25, 1.5, 1.875, 2, 1.5, 1.25, 1.5];
+    if (s % 2 === 0) { const f = root * 4 * arp[(s / 2) % arp.length]; tone('triangle', f, f, 0.075, 0.024); }
+    beatStep++;
+  }
+  return {
+    play, setGrind,
+    setMuted: (m) => { muted = !!m; if (muted) setGrind(false, 0); },
+    setBeat: (on) => { beatOn = !!on; if (beatOn && !beatTimer) { ctx(); beatTimer = setInterval(tickBeat, 105); } else if (!beatOn && beatTimer) { clearInterval(beatTimer); beatTimer = null; } },
+    isMuted: () => muted, isBeat: () => beatOn, unlock: () => { ctx(); }
+  };
+})();
+
+const clamp = (v, a, b) => v < a ? a : (v > b ? b : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const lerp3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+
+function mat4Persp(fovRad, aspect, near, far) {
+  const f = 1.0 / Math.tan(fovRad * 0.5), nf = 1.0 / (near - far);
+  return new Float32Array([f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,(2*far*near)*nf,0]);
+}
+function mat4LookAt(ex, ey, ez, cx, cy, cz, ux, uy, uz) {
+  let zx = ex-cx, zy = ey-cy, zz = ez-cz;
+  let l = Math.hypot(zx,zy,zz)||1; zx/=l; zy/=l; zz/=l;
+  let xx = uy*zz-uz*zy, xy = uz*zx-ux*zz, xz = ux*zy-uy*zx;
+  l = Math.hypot(xx,xy,xz)||1; xx/=l; xy/=l; xz/=l;
+  const yx = zy*xz-zz*xy, yy = zz*xx-zx*xz, yz = zx*xy-zy*xx;
+  return new Float32Array([xx,yx,zx,0, xy,yy,zy,0, xz,yz,zz,0, -(xx*ex+xy*ey+xz*ez), -(yx*ex+yy*ey+yz*ez), -(zx*ex+zy*ey+zz*ez), 1]);
+}
+function mat4Mul(a, b) {
+  const out = new Float32Array(16);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++)
+    out[c*4+r] = a[r]*b[c*4] + a[4+r]*b[c*4+1] + a[8+r]*b[c*4+2] + a[12+r]*b[c*4+3];
+  return out;
+}
+
+// ============================================================================
+// 2. MESH BATCHER & ANIME COLOR PALETTE
+// ============================================================================
+class MeshBatch {
+  constructor(initialVerts = 12000) { this.data = new Float32Array(initialVerts * 10); this.count = 0; }
+  clear() { this.count = 0; }
+  ensure(add) {
+    const need = (this.count + add) * 10; if (need <= this.data.length) return;
+    let cap = this.data.length; while (cap < need) cap *= 2;
+    const next = new Float32Array(cap); next.set(this.data.subarray(0, this.count * 10)); this.data = next;
+  }
+  tri(ax,ay,az, bx,by,bz, cx,cy,cz, col, spec = 0.15) {
+    const ux=bx-ax,uy=by-ay,uz=bz-az, vx=cx-ax,vy=cy-ay,vz=cz-az;
+    let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
+    const l=Math.hypot(nx,ny,nz)||1; nx/=l; ny/=l; nz/=l;
+    this.ensure(3); const d = this.data; let i = this.count * 10;
+    d[i]=ax;d[i+1]=ay;d[i+2]=az;d[i+3]=nx;d[i+4]=ny;d[i+5]=nz;d[i+6]=col[0];d[i+7]=col[1];d[i+8]=col[2];d[i+9]=spec; i+=10;
+    d[i]=bx;d[i+1]=by;d[i+2]=bz;d[i+3]=nx;d[i+4]=ny;d[i+5]=nz;d[i+6]=col[0];d[i+7]=col[1];d[i+8]=col[2];d[i+9]=spec; i+=10;
+    d[i]=cx;d[i+1]=cy;d[i+2]=cz;d[i+3]=nx;d[i+4]=ny;d[i+5]=nz;d[i+6]=col[0];d[i+7]=col[1];d[i+8]=col[2];d[i+9]=spec;
+    this.count += 3;
+  }
+  quad(a,b,c,d, col, spec = 0.15) { this.tri(a[0],a[1],a[2], b[0],b[1],b[2], c[0],c[1],c[2], col, spec); this.tri(a[0],a[1],a[2], c[0],c[1],c[2], d[0],d[1],d[2], col, spec); }
+  box(x0,y0,z0,x1,y1,z1, colTop, colSide = null, spec = 0.15) {
+    const cs = colSide || [colTop[0]*0.86, colTop[1]*0.88, colTop[2]*0.94];
+    this.quad([x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0], colTop, spec);
+    this.quad([x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1], cs, spec);
+    this.quad([x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1], cs, spec);
+    this.quad([x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0], cs, spec);
+    this.quad([x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1], cs, spec);
+    this.quad([x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0], cs, spec);
+  }
+  obox(cx,cy,cz, hx,hy,hz, yaw,pitch,roll, col, spec = 0.15) {
+    const cyw=Math.cos(yaw),syw=Math.sin(yaw), cp=Math.cos(pitch),sp=Math.sin(pitch), cr=Math.cos(roll),sr=Math.sin(roll);
+    const xf = (lx,ly,lz) => {
+      const x1=lx*cr-ly*sr, y1=lx*sr+ly*cr, y2=y1*cp-lz*sp, z2=y1*sp+lz*cp;
+      return [cx + x1*cyw + z2*syw, cy + y2, cz - x1*syw + z2*cyw];
+    };
+    const p000=xf(-hx,-hy,-hz),p100=xf(hx,-hy,-hz),p110=xf(hx,hy,-hz),p010=xf(-hx,hy,-hz);
+    const p001=xf(-hx,-hy,hz), p101=xf(hx,-hy,hz), p111=xf(hx,hy,hz), p011=xf(-hx,hy,hz);
+    this.quad(p011,p111,p110,p010,col,spec); this.quad(p000,p100,p101,p001,col,spec);
+    this.quad(p001,p101,p111,p011,col,spec); this.quad(p100,p000,p010,p110,col,spec);
+    this.quad(p101,p100,p110,p111,col,spec); this.quad(p000,p001,p011,p010,col,spec);
+  }
+  cylinder(cx,y0,cz, r0,r1,y1, segs, col, spec = 0.15, capTop = true) {
+    for (let i = 0; i < segs; i++) {
+      const a0=(i/segs)*Math.PI*2, a1=((i+1)/segs)*Math.PI*2;
+      const p0=[cx+Math.cos(a0)*r0,y0,cz+Math.sin(a0)*r0], p1=[cx+Math.cos(a1)*r0,y0,cz+Math.sin(a1)*r0];
+      const p2=[cx+Math.cos(a1)*r1,y1,cz+Math.sin(a1)*r1], p3=[cx+Math.cos(a0)*r1,y1,cz+Math.sin(a0)*r1];
+      this.quad(p0,p1,p2,p3,col,spec);
+      if (capTop && r1 > 0.01) this.tri(cx,y1,cz, p3[0],p3[1],p3[2], p2[0],p2[1],p2[2], col, spec);
+    }
+  }
+  tube(ax,ay,az, bx,by,bz, rad, segs, col, spec = 0.45) {
+    let dx=bx-ax, dy=by-ay, dz=bz-az; const len = Math.hypot(dx,dy,dz); if (len < 0.01) return;
+    dx/=len; dy/=len; dz/=len;
+    let ux=0,uy=1,uz=0; if (Math.abs(dy) > 0.92) { ux=1; uy=0; }
+    let rx=uy*dz-uz*dy, ry=uz*dx-ux*dz, rz=ux*dy-uy*dx;
+    const rl=Math.hypot(rx,ry,rz)||1; rx/=rl; ry/=rl; rz/=rl;
+    const vx=dy*rz-dz*ry, vy=dz*rx-dx*rz, vz=dx*ry-dy*rx;
+    for (let i = 0; i < segs; i++) {
+      const a0=(i/segs)*Math.PI*2, a1=((i+1)/segs)*Math.PI*2;
+      const c0=Math.cos(a0)*rad, s0=Math.sin(a0)*rad, c1=Math.cos(a1)*rad, s1=Math.sin(a1)*rad;
+      const ox0=rx*c0+vx*s0, oy0=ry*c0+vy*s0, oz0=rz*c0+vz*s0;
+      const ox1=rx*c1+vx*s1, oy1=ry*c1+vy*s1, oz1=rz*c1+vz*s1;
+      this.quad([ax+ox0,ay+oy0,az+oz0],[bx+ox0,by+oy0,bz+oz0],[bx+ox1,by+oy1,bz+oz1],[ax+ox1,ay+oy1,az+oz1],col,spec);
+    }
+  }
+  view() { return this.data.subarray(0, this.count * 10); }
+}
+
+// Vibrant Saturated Anime Color Palette (clean cel fills!)
+const C = {
+  snow:[0.93,0.97,1.00], snowShade:[0.74,0.86,0.99],
+  dirt:[0.86,0.63,0.40], dirtEdge:[0.30,0.74,0.42],
+  canyon:[0.90,0.46,0.34], canyonDark:[0.58,0.24,0.24],
+  asphalt:[0.22,0.25,0.38], highwayLine:[1.00,0.86,0.22],
+  iceDeck:[0.58,0.90,1.00], iceDeep:[0.24,0.58,0.92],
+  slate:[0.20,0.25,0.40], darkNavy:[0.10,0.12,0.23],
+  goldGlow:[1.00,0.84,0.18], cyan:[0.12,0.90,0.98], mint:[0.16,0.84,0.48], mintGlow:[0.26,0.96,0.62],
+  coral:[1.00,0.36,0.48], crimson:[0.98,0.20,0.34], orange:[1.00,0.52,0.16], purple:[0.62,0.36,0.98], pink:[1.00,0.48,0.74],
+  sakura:[1.00,0.66,0.82], sakuraDeep:[0.96,0.44,0.66],
+  white:[0.98,0.99,1.00], wood:[0.62,0.38,0.20], woodLight:[0.80,0.54,0.30],
+  pine:[0.14,0.56,0.36], pineBright:[0.22,0.70,0.46],
+  toriiRed:[0.94,0.18,0.22], rock:[0.50,0.56,0.70], rockWarm:[0.66,0.42,0.36],
+  crust:[0.92,0.56,0.20], cheese:[1.00,0.85,0.20], pepperoni:[0.88,0.14,0.20],
+  denim:[0.20,0.40,0.72], khaki:[0.82,0.72,0.50], charcoal:[0.18,0.20,0.28],
+  olive:[0.34,0.50,0.30], burgundy:[0.64,0.16,0.28], cream:[0.96,0.92,0.82], red:[0.96,0.22,0.26], royal:[0.20,0.48,0.98]
+};
+
+// 5 Distinct Anime Biomes that cycle infinitely with escalating intensity!
+const BIOMES = [
+  {
+    id: 'alpine', name: 'ALPINE POWDER SUMMIT', jp: '白銀サミット',
+    roadCol: C.snow, roadAlt: [0.87,0.94,1.0], curbCol: C.coral, curbAlt: C.white,
+    cliffCol: [0.64,0.76,0.94], railCol: C.cyan, kickerCol: C.orange,
+    baseW: 192, grip: 8.4, slopePitch: 0.21, openChance: 0.15, gapChance: 0.08,
+    skyTop: [0.10, 0.36, 0.88], skyMid: [0.40, 0.74, 0.98], skyHor: [0.98, 0.86, 0.78],
+    cloudTop: [1.0, 0.99, 0.98], cloudBot: [0.62, 0.76, 0.96], sunCol: [1.0, 0.96, 0.82],
+    fogCol: [0.76, 0.86, 0.98], starAmt: 0.0, auroraAmt: 0.0,
+    ambientCol: C.white, particleCol: C.white,
+  },
+  {
+    id: 'sakura', name: 'SAKURA RIDGE TRAIL', jp: '桜トレイル',
+    roadCol: C.dirt, roadAlt: [0.81,0.58,0.36], curbCol: C.dirtEdge, curbAlt: C.sakura,
+    cliffCol: [0.36,0.62,0.40], railCol: C.goldGlow, kickerCol: C.woodLight,
+    baseW: 162, grip: 9.2, slopePitch: 0.23, openChance: 0.34, gapChance: 0.14,
+    skyTop: [0.22, 0.24, 0.64], skyMid: [0.86, 0.48, 0.62], skyHor: [1.00, 0.80, 0.54],
+    cloudTop: [1.0, 0.93, 0.88], cloudBot: [0.82, 0.46, 0.62], sunCol: [1.0, 0.88, 0.62],
+    fogCol: [0.96, 0.72, 0.68], starAmt: 0.15, auroraAmt: 0.0,
+    ambientCol: C.sakura, particleCol: C.sakura,
+  },
+  {
+    id: 'canyon', name: 'CRIMSON TORII CANYON', jp: '紅蓮キャニオン',
+    roadCol: C.canyon, roadAlt: [0.84,0.40,0.30], curbCol: C.toriiRed, curbAlt: C.goldGlow,
+    cliffCol: C.canyonDark, railCol: C.goldGlow, kickerCol: C.goldGlow,
+    baseW: 158, grip: 8.6, slopePitch: 0.25, openChance: 0.44, gapChance: 0.28,
+    skyTop: [0.18, 0.12, 0.42], skyMid: [0.78, 0.28, 0.38], skyHor: [1.00, 0.66, 0.30],
+    cloudTop: [1.0, 0.86, 0.62], cloudBot: [0.58, 0.22, 0.38], sunCol: [1.0, 0.78, 0.42],
+    fogCol: [0.94, 0.56, 0.42], starAmt: 0.25, auroraAmt: 0.0,
+    ambientCol: C.goldGlow, particleCol: C.orange,
+  },
+  {
+    id: 'neon', name: 'NEON SHIBUYA SKYWAY', jp: 'ネオン高速',
+    roadCol: C.asphalt, roadAlt: [0.19,0.22,0.35], curbCol: C.cyan, curbAlt: C.pink,
+    cliffCol: C.darkNavy, railCol: C.pink, kickerCol: C.cyan,
+    baseW: 186, grip: 9.0, slopePitch: 0.24, openChance: 0.22, gapChance: 0.18,
+    skyTop: [0.04, 0.06, 0.22], skyMid: [0.24, 0.10, 0.46], skyHor: [0.96, 0.30, 0.62],
+    cloudTop: [0.84, 0.44, 0.82], cloudBot: [0.16, 0.10, 0.36], sunCol: [1.0, 0.48, 0.74],
+    fogCol: [0.36, 0.16, 0.46], starAmt: 0.85, auroraAmt: 0.25,
+    ambientCol: C.cyan, particleCol: C.cyan,
+  },
+  {
+    id: 'glacier', name: 'CRYSTAL GLACIER ABYSS', jp: '氷晶アビス',
+    roadCol: C.iceDeck, roadAlt: [0.48,0.84,0.98], curbCol: C.mintGlow, curbAlt: C.white,
+    cliffCol: C.iceDeep, railCol: C.mintGlow, kickerCol: C.pink,
+    baseW: 148, grip: 5.8, slopePitch: 0.27, openChance: 0.52, gapChance: 0.26,
+    skyTop: [0.03, 0.08, 0.24], skyMid: [0.08, 0.24, 0.52], skyHor: [0.38, 0.76, 0.88],
+    cloudTop: [0.76, 0.96, 1.0], cloudBot: [0.16, 0.34, 0.62], sunCol: [0.84, 0.98, 1.0],
+    fogCol: [0.26, 0.52, 0.74], starAmt: 0.90, auroraAmt: 0.95,
+    ambientCol: C.mintGlow, particleCol: C.iceDeck,
+  },
+];
+
+const SKATER_OUTFITS = [
+  { hat:'cap_back',   hatCol:C.coral,    shades:'shades', shadeCol:C.cyan,     shirt:'hoodie',  shirtCol:C.mint,     stripeCol:C.goldGlow, pantsCol:C.denim,    shoeCol:C.white,    boardCol:C.goldGlow, accCol:C.cyan },
+  { hat:'cap_fwd',    hatCol:C.royal,    shades:'shades', shadeCol:C.goldGlow, shirt:'tee',     shirtCol:C.orange,   stripeCol:C.white,    pantsCol:C.khaki,    shoeCol:C.red,      boardCol:C.cyan,     accCol:C.goldGlow },
+  { hat:'beanie',     hatCol:C.purple,   shades:'visor',  shadeCol:C.cyan,     shirt:'tee',     shirtCol:C.white,    stripeCol:C.pink,     pantsCol:C.charcoal, shoeCol:C.mintGlow, boardCol:C.coral,    accCol:C.white },
+  { hat:'bucket',     hatCol:C.goldGlow, shades:'shades', shadeCol:C.coral,    shirt:'striped', shirtCol:C.charcoal, stripeCol:C.mintGlow, pantsCol:C.olive,    shoeCol:C.white,    boardCol:C.mintGlow, accCol:C.purple },
+  { hat:'headphones', hatCol:C.cyan,     shades:'none',   shadeCol:C.white,    shirt:'vest',    shirtCol:C.red,      stripeCol:C.white,    pantsCol:C.denim,    shoeCol:C.goldGlow, boardCol:C.orange,   accCol:C.cyan },
+  { hat:'cap_back',   hatCol:C.sakura,   shades:'shades', shadeCol:C.goldGlow, shirt:'hoodie',  shirtCol:C.purple,   stripeCol:C.cyan,     pantsCol:C.cream,    shoeCol:C.coral,    boardCol:C.pink,     accCol:C.goldGlow },
+  { hat:'cap_fwd',    hatCol:C.red,      shades:'visor',  shadeCol:C.goldGlow, shirt:'striped', shirtCol:C.royal,    stripeCol:C.goldGlow, pantsCol:C.charcoal, shoeCol:C.white,    boardCol:C.goldGlow, accCol:C.coral },
+  { hat:'beanie',     hatCol:C.orange,   shades:'none',   shadeCol:C.white,    shirt:'hoodie',  shirtCol:C.slate,    stripeCol:C.orange,   pantsCol:C.khaki,    shoeCol:C.cyan,     boardCol:C.cyan,     accCol:C.orange },
+  { hat:'bucket',     hatCol:C.pink,     shades:'shades', shadeCol:C.white,    shirt:'tee',     shirtCol:C.cyan,     stripeCol:C.darkNavy, pantsCol:C.burgundy, shoeCol:C.white,    boardCol:C.purple,   accCol:C.mintGlow },
+  { hat:'headphones', hatCol:C.goldGlow, shades:'shades', shadeCol:C.mintGlow, shirt:'tee',     shirtCol:C.burgundy, stripeCol:C.goldGlow, pantsCol:C.denim,    shoeCol:C.white,    boardCol:C.mintGlow, accCol:C.coral },
+];
+
+// Skater Penguin with Varied Streetwear + Subtle 0.26 rad Original Wing Animation!
+function drawSkaterPenguin(batch, x, y, z, yaw, pitch, roll, boardFlip, boardSpin, crouch, flapL, flapR, outfit, scale = 1.0, scarfWave = 0) {
+  const s = scale;
+  const cy=Math.cos(yaw), sy=Math.sin(yaw), cp=Math.cos(pitch), sp=Math.sin(pitch), cr=Math.cos(roll), sr=Math.sin(roll);
+  const toW = (lx, ly, lz) => {
+    const x1=lx*cr-ly*sr, y1=lx*sr+ly*cr, y2=y1*cp-lz*sp, z2=y1*sp+lz*cp;
+    return [x + (x1*cy + z2*sy)*s, y + y2*s, z + (-x1*sy + z2*cy)*s];
+  };
+  const dP = toW(0, 3.6, 0);
+  batch.obox(dP[0],dP[1],dP[2], 4.8*s,1.0*s,12.8*s, yaw+boardSpin, pitch, roll+boardFlip, outfit.boardCol, 0.35);
+  const tP = toW(0, 2.5, 0);
+  batch.obox(tP[0],tP[1],tP[2], 3.8*s,0.55*s,10.0*s, yaw+boardSpin, pitch, roll+boardFlip, outfit.accCol, 0.35);
+  for (const wx of [-3.6,3.6]) for (const wz of [-7.0,7.0]) {
+    const wp = toW(wx, 1.6, wz); batch.obox(wp[0],wp[1],wp[2], 1.2*s,1.6*s,1.6*s, yaw,pitch,roll, outfit.accCol, 0.25);
+  }
+  const fY = 5.4 - crouch*1.6;
+  for (const side of [-1,1]) {
+    const fx = side*2.8, fz = side > 0 ? 2.2 : -2.2;
+    const sole = toW(fx, fY-0.5, fz); batch.obox(sole[0],sole[1],sole[2], 2.1*s,0.7*s,3.4*s, yaw,pitch,roll, C.white, 0.15);
+    const shoe = toW(fx, fY+0.6, fz-0.2); batch.obox(shoe[0],shoe[1],shoe[2], 2.0*s,1.0*s,3.0*s, yaw,pitch,roll, outfit.shoeCol, 0.15);
+    const leg = toW(fx*0.95, fY+4.2-crouch*0.9, fz*0.55); batch.obox(leg[0],leg[1],leg[2], 3.1*s,3.6*s,3.3*s, yaw,pitch,roll, outfit.pantsCol, 0.1);
+  }
+  const waist = toW(0, 10.6-crouch*2.4, 0); batch.obox(waist[0],waist[1],waist[2], 6.4*s,2.6*s,5.4*s, yaw,pitch,roll, outfit.pantsCol, 0.1);
+  const bY = 16.4 - crouch*3.2;
+  const torso = toW(0, bY, 0); batch.obox(torso[0],torso[1],torso[2], 6.8*s,5.4*s,5.8*s, yaw,pitch,roll, outfit.shirtCol, 0.18);
+  if (outfit.shirt === 'striped') {
+    const s1=toW(0,bY+1.6,0), s2=toW(0,bY-1.6,0);
+    batch.obox(s1[0],s1[1],s1[2], 7.0*s,1.0*s,6.0*s, yaw,pitch,roll, outfit.stripeCol, 0.15);
+    batch.obox(s2[0],s2[1],s2[2], 7.0*s,1.0*s,6.0*s, yaw,pitch,roll, outfit.stripeCol, 0.15);
+  } else if (outfit.shirt === 'vest') {
+    const bl=toW(0,bY,-2.8); batch.obox(bl[0],bl[1],bl[2], 3.0*s,5.2*s,3.4*s, yaw,pitch,roll, C.white, 0.15);
+  } else {
+    const gfx=toW(0,bY+0.6,-5.6); batch.obox(gfx[0],gfx[1],gfx[2], 4.2*s,1.8*s,0.5*s, yaw,pitch,roll, outfit.stripeCol, -1);
+    if (outfit.shirt === 'hoodie') { const hd=toW(0,bY+4.4,4.4); batch.obox(hd[0],hd[1],hd[2], 4.6*s,2.4*s,2.8*s, yaw,pitch,roll, outfit.shirtCol, 0.15); }
+  }
+  // Flowing Anime Action Scarf trailing behind the skater!
+  const sc0 = toW(0, bY + 4.8, 2.2);
+  batch.obox(sc0[0], sc0[1], sc0[2], 5.6*s, 1.3*s, 5.2*s, yaw, pitch, roll, outfit.hatCol, 0.25);
+  const tail1 = toW(Math.sin(scarfWave) * 2.2, bY + 4.4 + Math.cos(scarfWave*1.3)*0.9, 8.6);
+  batch.obox(tail1[0], tail1[1], tail1[2], 2.2*s, 0.9*s, 4.4*s, yaw + Math.sin(scarfWave)*0.22, pitch, roll, outfit.hatCol, 0.25);
+  const tail2 = toW(Math.sin(scarfWave - 1.1) * 4.5, bY + 4.8 + Math.sin(scarfWave*1.5)*1.4, 15.2);
+  batch.obox(tail2[0], tail2[1], tail2[2], 1.7*s, 0.75*s, 4.0*s, yaw + Math.sin(scarfWave-1.1)*0.35, pitch, roll, outfit.stripeCol, 0.25);
+
+  // Subtle 0.26 rad base flippers
+  const shY = bY + 2.8, armLen = 5.4;
+  const aL = 0.26 + flapL, aR = 0.26 + flapR;
+  const lM = toW(-6.6 - Math.sin(aL)*armLen*0.5, shY - Math.cos(aL)*armLen*0.45, 0);
+  batch.obox(lM[0],lM[1],lM[2], 1.9*s,5.0*s,2.3*s, yaw,pitch,roll+aL, [0.10,0.14,0.28], 0.18);
+  const lS = toW(-7.0, shY-0.6, 0); batch.obox(lS[0],lS[1],lS[2], 2.3*s,2.0*s,2.8*s, yaw,pitch,roll+aL*0.6, outfit.shirtCol, 0.15);
+  const rM = toW(6.6 + Math.sin(aR)*armLen*0.5, shY - Math.cos(aR)*armLen*0.45, 0);
+  batch.obox(rM[0],rM[1],rM[2], 1.9*s,5.0*s,2.3*s, yaw,pitch,roll-aR, [0.10,0.14,0.28], 0.18);
+  const rS = toW(7.0, shY-0.6, 0); batch.obox(rS[0],rS[1],rS[2], 2.3*s,2.0*s,2.8*s, yaw,pitch,roll-aR*0.6, outfit.shirtCol, 0.15);
+
+  const hY = 25.8 - crouch*3.8;
+  const hp = toW(0, hY, -0.3); batch.obox(hp[0],hp[1],hp[2], 4.8*s,4.6*s,4.8*s, yaw,pitch,roll, [0.10,0.14,0.28], 0.22);
+  const fc = toW(0, hY-0.5, -4.4); batch.obox(fc[0],fc[1],fc[2], 3.7*s,3.0*s,1.0*s, yaw,pitch,roll, C.white, 0.18);
+  const bk = toW(0, hY-1.1, -5.8); batch.obox(bk[0],bk[1],bk[2], 1.7*s,1.0*s,2.2*s, yaw,pitch,roll, C.goldGlow, 0.30);
+
+  if (outfit.shades === 'shades') {
+    const fr=toW(0,hY+0.9,-5.3); batch.obox(fr[0],fr[1],fr[2], 4.6*s,1.4*s,0.7*s, yaw,pitch,roll, outfit.shadeCol, -1);
+    const ll=toW(-2.0,hY+0.9,-5.6), lr=toW(2.0,hY+0.9,-5.6);
+    batch.obox(ll[0],ll[1],ll[2], 1.6*s,1.0*s,0.5*s, yaw,pitch,roll, [0.06,0.08,0.16], 0.9);
+    batch.obox(lr[0],lr[1],lr[2], 1.6*s,1.0*s,0.5*s, yaw,pitch,roll, [0.06,0.08,0.16], 0.9);
+  } else if (outfit.shades === 'visor') {
+    const vs=toW(0,hY+0.9,-5.4); batch.obox(vs[0],vs[1],vs[2], 4.9*s,1.3*s,0.8*s, yaw,pitch,roll, outfit.shadeCol, -1);
+  } else {
+    const eL=toW(-1.8,hY+0.9,-5.2), eR=toW(1.8,hY+0.9,-5.2);
+    batch.obox(eL[0],eL[1],eL[2], 0.75*s,0.95*s,0.4*s, yaw,pitch,roll, [0.04,0.05,0.12], 0.8);
+    batch.obox(eR[0],eR[1],eR[2], 0.75*s,0.95*s,0.4*s, yaw,pitch,roll, [0.04,0.05,0.12], 0.8);
+  }
+
+  if (outfit.hat === 'cap_fwd' || outfit.hat === 'cap_back') {
+    const crn=toW(0,hY+4.8,-0.3); batch.obox(crn[0],crn[1],crn[2], 5.1*s,2.2*s,5.1*s, yaw,pitch,roll, outfit.hatCol, 0.20);
+    const brm=toW(0,hY+3.4, outfit.hat==='cap_fwd'?-5.8:5.2); batch.obox(brm[0],brm[1],brm[2], 4.6*s,0.55*s,3.4*s, yaw,pitch,roll, outfit.hatCol, 0.20);
+  } else if (outfit.hat === 'beanie') {
+    const cf=toW(0,hY+4.2,-0.3), tp=toW(0,hY+6.4,0.4);
+    batch.obox(cf[0],cf[1],cf[2], 5.3*s,1.5*s,5.3*s, yaw,pitch,roll, outfit.stripeCol, 0.18);
+    batch.obox(tp[0],tp[1],tp[2], 4.4*s,2.2*s,4.6*s, yaw,pitch,roll, outfit.hatCol, 0.18);
+  } else if (outfit.hat === 'bucket') {
+    const bm=toW(0,hY+3.6,-0.3), tp=toW(0,hY+5.6,-0.3);
+    batch.obox(bm[0],bm[1],bm[2], 7.4*s,0.65*s,7.4*s, yaw,pitch,roll, outfit.hatCol, 0.20);
+    batch.obox(tp[0],tp[1],tp[2], 4.8*s,2.0*s,4.8*s, yaw,pitch,roll, outfit.hatCol, 0.20);
+  } else if (outfit.hat === 'headphones') {
+    const bd=toW(0,hY+5.2,-0.3), cL=toW(-5.4,hY+0.8,-0.3), cR=toW(5.4,hY+0.8,-0.3);
+    batch.obox(bd[0],bd[1],bd[2], 5.6*s,0.9*s,1.6*s, yaw,pitch,roll, outfit.hatCol, -1);
+    batch.obox(cL[0],cL[1],cL[2], 1.4*s,2.6*s,2.6*s, yaw,pitch,roll, outfit.hatCol, -1);
+    batch.obox(cR[0],cR[1],cR[2], 1.4*s,2.6*s,2.6*s, yaw,pitch,roll, outfit.hatCol, -1);
+  }
+}
+
+function drawGiantHoverPizzaSlice(batch, cx, cy, cz, time) {
+  const rot = time * 0.22, cs = Math.cos(rot), sn = Math.sin(rot), h = 9;
+  const ct = Math.cos(0.28), st = Math.sin(0.28);
+  const pt = (lx, ly, lz) => {
+    const rx = lx*cs + lz*sn, rz = -lx*sn + lz*cs;
+    const ty = ly*ct - rz*st, tz = ly*st + rz*ct;
+    return [cx + rx, cy + ty + Math.sin(time*1.3)*14, cz + tz];
+  };
+  const tipT=pt(0,h,220), lT=pt(-162,h,-145), rT=pt(162,h,-145);
+  const tipB=pt(0,-h,220), lB=pt(-162,-h,-145), rB=pt(162,-h,-145);
+  batch.tri(tipT[0],tipT[1],tipT[2], rT[0],rT[1],rT[2], lT[0],lT[1],lT[2], C.cheese, 0.25);
+  batch.tri(tipB[0],tipB[1],tipB[2], lB[0],lB[1],lB[2], rB[0],rB[1],rB[2], C.crust, 0.15);
+  batch.quad(tipB,rB,rT,tipT, C.orange, 0.18); batch.quad(lB,tipB,tipT,lT, C.orange, 0.18);
+  const cL=pt(-170,4,-158), cR=pt(170,4,-158);
+  batch.tube(cL[0],cL[1],cL[2], cR[0],cR[1],cR[2], 22, 8, C.crust, 0.20);
+  for (const [px,pz,pr] of [[0,118,22],[-44,42,25],[46,34,23],[-84,-44,25],[4,-24,26],[86,-48,24],[-46,-94,23],[48,-92,23]]) {
+    const pT = pt(px, h+1, pz); batch.cylinder(pT[0],pT[1],pT[2], pr,pr,pT[1]+6, 10, C.pepperoni, 0.22, true);
+  }
+}
+
+function drawPizzaSlice(batch, x, y, z, rot) {
+  const cs=Math.cos(rot), sn=Math.sin(rot);
+  const pt = (lx,ly,lz) => [x + lx*cs + lz*sn, y + ly, z - lx*sn + lz*cs];
+  const tip=pt(0,-12,0), l=pt(-11,12,0), r=pt(11,12,0), cl=pt(-12,16,0), cr=pt(12,16,0);
+  batch.tri(tip[0],tip[1],tip[2], r[0],r[1],r[2], l[0],l[1],l[2], C.goldGlow, -1);
+  batch.tri(tip[0],tip[1],tip[2], l[0],l[1],l[2], r[0],r[1],r[2], C.goldGlow, -1);
+  batch.quad(l,r,cr,cl, C.orange, -1); batch.quad(r,l,cl,cr, C.orange, -1);
+  const pep1=pt(0,3,0.9), pep2=pt(-3.5,8,0.9), pep3=pt(3.5,8,0.9);
+  batch.obox(pep1[0],pep1[1],pep1[2], 2.6,2.6,1.6, rot,0,0, C.pepperoni, -1);
+  batch.obox(pep2[0],pep2[1],pep2[2], 2.0,2.0,1.5, rot,0,0, C.pepperoni, -1);
+  batch.obox(pep3[0],pep3[1],pep3[2], 2.0,2.0,1.5, rot,0,0, C.pepperoni, -1);
+}
+
+// ============================================================================
+// 3. INFINITE PROCEDURAL DOWNHILL MOUNTAIN GENERATOR (CHUNK STREAMING!)
+// ============================================================================
+function createSeededRng(seed = 1337) {
+  let s = (seed >>> 0) || 1;
+  return () => {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function createInfiniteMountain(seed = 42069) {
+  const rng = createSeededRng(seed);
+  const SEG_LEN = 58;
+  const SEGS_PER_CHUNK = 12; // 696 units per chunk
+  const CHUNKS_PER_BIOME = 6; // ~4,176 units (~8-10s) per biome zone!
+  const chunks = [];
+
+  // Running spine cursor
+  let nextChunkId = 0;
+  let curS = 0;
+  let curX = 0, curY = 4800, curZ = 0;
+  let curHead = 0;       // radians, 0 = -Z, bounded in [-0.82, 0.82] so mountain NEVER self-intersects!
+  let headVel = 0;
+  let targetHead = 0;
+  let curW = 195;
+  let curBank = 0;
+  let prevEdgeSample = null;
+  let prevEndedWithKicker = false;
+  let prevPattern = 'opening';
+
+  function drawPineTree(mesh, x, y, z, scale = 1.0) {
+    mesh.cylinder(x, y, z, 6.5*scale, 4.5*scale, y + 22*scale, 6, C.wood, 0.12, false);
+    mesh.cylinder(x, y + 18*scale, z, 24*scale, 4*scale, y + 54*scale, 7, C.pine, 0.16, true);
+    mesh.cylinder(x, y + 40*scale, z, 19*scale, 3*scale, y + 74*scale, 7, C.pineBright, 0.18, true);
+    mesh.cylinder(x, y + 60*scale, z, 13*scale, 0.8*scale, y + 88*scale, 7, C.snow, 0.25, true);
+  }
+
+  function drawSakuraTree(mesh, x, y, z, scale = 1.0) {
+    mesh.cylinder(x, y, z, 7.0*scale, 4.8*scale, y + 32*scale, 6, C.wood, 0.12, false);
+    mesh.obox(x, y + 46*scale, z, 24*scale, 16*scale, 24*scale, scale, 0.12, 0.08, C.sakura, 0.20);
+    mesh.obox(x + 12*scale, y + 54*scale, z - 8*scale, 16*scale, 12*scale, 16*scale, scale + 0.8, 0.1, -0.1, C.sakuraDeep, 0.22);
+    mesh.obox(x - 12*scale, y + 52*scale, z + 10*scale, 15*scale, 11*scale, 15*scale, scale + 1.5, -0.1, 0.1, C.white, 0.22);
+  }
+
+  function drawBoulder(mesh, x, y, z, r, col) {
+    mesh.cylinder(x, y - 4, z, r * 1.08, r * 0.72, y + r * 0.95, 6, col, 0.18, true);
+    mesh.obox(x + r*0.2, y + r*0.75, z - r*0.15, r*0.58, r*0.42, r*0.52, 0.5, 0.25, 0.18, [col[0]*1.1, col[1]*1.1, col[2]*1.08], 0.22);
+  }
+
+  function drawCrystalSpire(mesh, x, y, z, r, h) {
+    mesh.cylinder(x, y - 4, z, r, 1.5, y + h, 5, C.cyan, 0.55, true);
+    mesh.cylinder(x + r*0.65, y - 4, z - r*0.3, r*0.65, 1.0, y + h*0.68, 5, C.iceDeck, 0.55, true);
+  }
+
+  function drawToriiGate(mesh, pt, w) {
+    const half = w + 16;
+    const pL = [pt.x - pt.rx * half, pt.y - pt.ry * half, pt.z - pt.rz * half];
+    const pR = [pt.x + pt.rx * half, pt.y + pt.ry * half, pt.z + pt.rz * half];
+    const h = 155;
+    mesh.cylinder(pL[0], pL[1] - 20, pL[2], 12, 10, pL[1] + h, 7, C.toriiRed, 0.22, true);
+    mesh.cylinder(pR[0], pR[1] - 20, pR[2], 12, 10, pR[1] + h, 7, C.toriiRed, 0.22, true);
+    // Lower tie beam (nuki)
+    mesh.tube(pL[0], pL[1] + h - 28, pL[2], pR[0], pR[1] + h - 28, pR[2], 9, 6, C.toriiRed, 0.22);
+    // Upper sweeping lintel (kasagi) with dark ink cap!
+    const ext = 38;
+    const tL = [pt.x - pt.rx * (half + ext), pt.y - pt.ry * half + h + 6, pt.z - pt.rz * (half + ext)];
+    const tR = [pt.x + pt.rx * (half + ext), pt.y + pt.ry * half + h + 6, pt.z + pt.rz * (half + ext)];
+    mesh.tube(tL[0], tL[1], tL[2], tR[0], tR[1], tR[2], 13, 6, C.toriiRed, 0.22);
+    mesh.tube(tL[0], tL[1] + 10, tL[2], tR[0], tR[1] + 10, tR[2], 8, 6, C.darkNavy, 0.25);
+  }
+
+  function drawNeonArch(mesh, pt, w, col) {
+    const half = w + 14, h = 135;
+    const pL = [pt.x - pt.rx * half, pt.y - pt.ry * half, pt.z - pt.rz * half];
+    const pR = [pt.x + pt.rx * half, pt.y + pt.ry * half, pt.z + pt.rz * half];
+    mesh.cylinder(pL[0], pL[1] - 18, pL[2], 10, 9, pL[1] + h, 6, C.slate, 0.25, true);
+    mesh.cylinder(pR[0], pR[1] - 18, pR[2], 10, 9, pR[1] + h, 6, C.slate, 0.25, true);
+    mesh.tube(pL[0], pL[1] + h, pL[2], pR[0], pR[1] + h, pR[2], 12, 6, C.darkNavy, 0.22);
+    mesh.tube(pL[0], pL[1] + h - 10, pL[2], pR[0], pR[1] + h - 10, pR[2], 5.5, 6, col, -1);
+  }
+
+  function generateNextChunk() {
+    const id = nextChunkId++;
+    const biomeIdx = Math.floor(id / CHUNKS_PER_BIOME) % BIOMES.length;
+    const tier = Math.floor(id / (CHUNKS_PER_BIOME * BIOMES.length)) + 1;
+    const biome = BIOMES[biomeIdx];
+    const isZoneStart = (id % CHUNKS_PER_BIOME === 0);
+
+    // Choose downhill terrain set-piece for this chunk (never repeat same pattern twice in a row!)
+    let pattern = 'slalom';
+    if (id === 0) pattern = 'opening';
+    else if (id === 1) pattern = 'slalom';
+    else if (isZoneStart) pattern = 'chute';
+    else {
+      for (let tries = 0; tries < 5; tries++) {
+        const r = rng();
+        if (r < biome.gapChance) pattern = 'chasm';
+        else if (r < biome.gapChance + biome.openChance * 0.65) pattern = 'bridge';
+        else if (r < 0.56) pattern = 'ramp_rail';
+        else if (r < 0.78) pattern = 'hurdles';
+        else pattern = 'slalom';
+        if (pattern !== prevPattern) break;
+      }
+    }
+    prevPattern = pattern;
+
+    // Target heading curves nicely like a mountain downhill trail
+    if (id === 0) {
+      targetHead = 0;
+    } else if (pattern === 'chasm' || pattern === 'bridge') {
+      // Straighter line into chasm jumps & narrow bridges so sightlines are crisp & fair!
+      targetHead = clamp(curHead + (rng() - 0.5) * 0.28, -0.72, 0.72);
+    } else {
+      const swing = (rng() < 0.5 ? -1 : 1) * (0.28 + rng() * 0.42);
+      targetHead = clamp(curHead + swing, -0.82, 0.82);
+    }
+
+    const desiredW = pattern === 'bridge'
+      ? Math.max(112, biome.baseW - 52)
+      : (pattern === 'opening' ? 205 : biome.baseW);
+
+    const mesh = new MeshBatch(6500);
+    const samples = [];
+    const obstacles = [];  // { type:'solid'|'hurdle', x,y,z, r, h, s, u0, u1, label, nearMissed }
+    const kickers = [];    // { s0, s1, u0, u1, h, vyBoost }
+    const rails = [];      // { pts:[[x,y,z],...], col }
+    const pizzas = [];     // { x,y,z, got, phase }
+    const boostPads = [];  // { x,y,z, tx,tz, boostSpd }
+
+    const sStart = curS;
+    if (prevEdgeSample) samples.push(prevEdgeSample);
+    else {
+      samples.push({
+        s: 0, x: curX, y: curY, z: curZ,
+        tx: 0, ty: -Math.sin(biome.slopePitch), tz: -Math.cos(biome.slopePitch),
+        rx: 1, ry: 0, rz: 0,
+        nx: 0, ny: Math.cos(biome.slopePitch), nz: -Math.sin(biome.slopePitch),
+        w: desiredW, bank: 0, wallL: true, wallR: true, isGap: false, biomeIdx, segLen: SEG_LEN
+      });
+    }
+
+    for (let k = 1; k <= SEGS_PER_CHUNK; k++) {
+      const frac = k / SEGS_PER_CHUNK;
+      const prev = samples[samples.length - 1];
+      const hDiff = targetHead - curHead;
+      headVel = lerp(headVel, clamp(hDiff * 0.32, -0.095, 0.095), 0.32);
+      curHead = clamp(curHead + headVel, -0.84, 0.84);
+
+      // Rolling mountain pitch variation (steep chutes vs rollers!)
+      let pitchDown = biome.slopePitch + Math.sin((curS + k * SEG_LEN) * 0.0045) * 0.045;
+      if (pattern === 'chute') pitchDown += 0.065;
+      if (pattern === 'chasm' && k >= 4 && k <= 8) pitchDown += 0.05;
+      pitchDown = clamp(pitchDown, 0.14, 0.34);
+
+      const cp = Math.cos(pitchDown), sp = Math.sin(pitchDown);
+      const tx = -Math.sin(curHead) * cp;
+      const ty = -sp;
+      const tz = -Math.cos(curHead) * cp;
+
+      curX += tx * SEG_LEN;
+      curY += ty * SEG_LEN;
+      curZ += tz * SEG_LEN;
+      curS += SEG_LEN;
+
+      curW = lerp(curW, desiredW, 0.28);
+      const targetBank = (pattern === 'bridge' || pattern === 'chasm') ? 0 : clamp(-headVel * 3.1, -0.24, 0.24);
+      curBank = lerp(curBank, targetBank, 0.32);
+
+      // Right vector (horizontal perpendicular to tangent) + banking roll
+      const hLen = Math.hypot(tx, tz) || 1;
+      const rx0 = -tz / hLen, rz0 = tx / hLen;
+      const cb = Math.cos(curBank), sb = Math.sin(curBank);
+      const rx = rx0 * cb, ry = sb, rz = rz0 * cb;
+
+      // Normal = cross(right, tangent) pointing +Y
+      let nx = ry * tz - rz * ty;
+      let ny = rz * tx - rx * tz;
+      let nz = rx * ty - ry * tx;
+      if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
+      const nl = Math.hypot(nx, ny, nz) || 1;
+      nx /= nl; ny /= nl; nz /= nl;
+
+      const isGap = (pattern === 'chasm' && k >= 5 && k <= 9);
+      const openSides = (pattern === 'bridge' && k >= 3 && k <= 10) || (pattern === 'chasm' && k >= 4 && k <= 10);
+      const wallL = !openSides && (id === 0 || biome.openChance < 0.35 || headVel < 0.02);
+      const wallR = !openSides && (id === 0 || biome.openChance < 0.35 || headVel > -0.02);
+
+      samples.push({
+        s: curS, x: curX, y: curY, z: curZ,
+        tx, ty, tz, rx, ry, rz, nx, ny, nz,
+        w: curW, bank: curBank, wallL, wallR, isGap, biomeIdx, segLen: SEG_LEN
+      });
+    }
+    prevEdgeSample = samples[samples.length - 1];
+
+    // Helper: evaluate point inside this chunk at local fraction t (0..SEGS_PER_CHUNK)
+    function ptAtK(kf, u = 0, yOff = 0) {
+      const idx = clamp(Math.floor(kf), 0, SEGS_PER_CHUNK - 1);
+      const t = clamp(kf - idx, 0, 1);
+      const a = samples[idx], b = samples[idx + 1];
+      return {
+        s: lerp(a.s, b.s, t),
+        x: lerp(a.x, b.x, t) + lerp(a.rx, b.rx, t) * u + lerp(a.nx, b.nx, t) * yOff,
+        y: lerp(a.y, b.y, t) + lerp(a.ry, b.ry, t) * u + lerp(a.ny, b.ny, t) * yOff,
+        z: lerp(a.z, b.z, t) + lerp(a.rz, b.rz, t) * u + lerp(a.nz, b.nz, t) * yOff,
+        tx: lerp(a.tx, b.tx, t), ty: lerp(a.ty, b.ty, t), tz: lerp(a.tz, b.tz, t),
+        rx: lerp(a.rx, b.rx, t), ry: lerp(a.ry, b.ry, t), rz: lerp(a.rz, b.rz, t),
+        nx: lerp(a.nx, b.nx, t), ny: lerp(a.ny, b.ny, t), nz: lerp(a.nz, b.nz, t),
+        w: lerp(a.w, b.w, t)
+      };
+    }
+
+    // ---- BUILD ROAD, CLIFFS, CURBS, PILLARS & SCENERY ----
+    for (let i = 0; i < SEGS_PER_CHUNK; i++) {
+      const a = samples[i], b = samples[i + 1];
+      const gapSeg = b.isGap;
+      if (!gapSeg) {
+        const wa = a.w, wb = b.w;
+        const aL = [a.x - a.rx*wa, a.y - a.ry*wa, a.z - a.rz*wa];
+        const aR = [a.x + a.rx*wa, a.y + a.ry*wa, a.z + a.rz*wa];
+        const bL = [b.x - b.rx*wb, b.y - b.ry*wb, b.z - b.rz*wb];
+        const bR = [b.x + b.rx*wb, b.y + b.ry*wb, b.z + b.rz*wb];
+        const rCol = (i % 2 === 0) ? biome.roadCol : biome.roadAlt;
+        mesh.quad(aL, aR, bR, bL, rCol, biomeIdx === 4 ? 0.55 : 0.12);
+
+        // Thick stylized cliff/bridge underside
+        const thick = (pattern === 'bridge') ? 22 : 42;
+        const aLb=[aL[0],aL[1]-thick,aL[2]], aRb=[aR[0],aR[1]-thick,aR[2]], bLb=[bL[0],bL[1]-thick,bL[2]], bRb=[bR[0],bR[1]-thick,bR[2]];
+        mesh.quad(aLb, bLb, bL, aL, biome.cliffCol, 0.12);
+        mesh.quad(aR, bR, bRb, aRb, biome.cliffCol, 0.12);
+
+        // Center trail stripes / carved ski tracks
+        if (i % 2 === 0) {
+          const dw = biomeIdx === 3 ? 6.5 : 5.0;
+          const stripeCol = biomeIdx === 3 ? C.highwayLine : (biomeIdx === 0 ? C.snowShade : C.white);
+          mesh.quad(
+            [a.x-a.rx*dw, a.y+1.2, a.z-a.rz*dw], [a.x+a.rx*dw, a.y+1.2, a.z+a.rz*dw],
+            [b.x+b.rx*dw, b.y+1.2, b.z+b.rz*dw], [b.x-b.rx*dw, b.y+1.2, b.z-b.rz*dw],
+            stripeCol, biomeIdx === 3 ? -1 : 0.10
+          );
+        }
+
+        // Guardrails / Snowbanks on guarded edges, Warning Paint Strip on exposed cliff edges!
+        const cCol = (i % 2 === 0) ? biome.curbCol : biome.curbAlt;
+        if (a.wallL) {
+          const h = 24;
+          const aLt=[aL[0]-a.rx*10, aL[1]+h, aL[2]-a.rz*10], bLt=[bL[0]-b.rx*10, bL[1]+h, bL[2]-b.rz*10];
+          mesh.quad(aL, bL, bLt, aLt, cCol, 0.18);
+        } else {
+          // Exposed cliff warning stripe (bright caution ribbon right at drop-off!)
+          const eInA=[aL[0]+a.rx*14, aL[1]+1.5, aL[2]+a.rz*14], eInB=[bL[0]+b.rx*14, bL[1]+1.5, bL[2]+b.rz*14];
+          mesh.quad(aL, eInA, eInB, bL, (i%2===0)?C.goldGlow:C.crimson, -1);
+        }
+        if (a.wallR) {
+          const h = 24;
+          const aRt=[aR[0]+a.rx*10, aR[1]+h, aR[2]+a.rz*10], bRt=[bR[0]+b.rx*10, bR[1]+h, bR[2]+b.rz*10];
+          mesh.quad(aR, aRt, bRt, bR, cCol, 0.18);
+        } else {
+          const eInA=[aR[0]-a.rx*14, aR[1]+1.5, aR[2]-a.rz*14], eInB=[bR[0]-b.rx*14, bR[1]+1.5, bR[2]-b.rz*14];
+          mesh.quad(eInA, aR, bR, eInB, (i%2===0)?C.goldGlow:C.crimson, -1);
+        }
+
+        // Bridge pillars & stylized anime roadside mountain spires/trees
+        if (i % 4 === 0) {
+          mesh.cylinder(aL[0], aL[1] - 420, aL[2], 14, 10, aL[1] - 18, 6, C.darkNavy, 0.14, false);
+          mesh.cylinder(aR[0], aR[1] - 420, aR[2], 14, 10, aR[1] - 18, 6, C.darkNavy, 0.14, false);
+        }
+      }
+
+      // Dramatic Roadside Anime Scenery (outside the playable track!)
+      if (i % 3 === 1) {
+        for (const side of [-1, 1]) {
+          const dist = a.w + 70 + rng() * 140;
+          const px = a.x + a.rx * side * dist;
+          const py = a.y - 25 - rng() * 40;
+          const pz = a.z + a.rz * side * dist;
+          if (biomeIdx === 0) {
+            if (rng() < 0.55) drawPineTree(mesh, px, py, pz, 1.3 + rng()*0.7);
+            else mesh.cylinder(px, py - 240, pz, 110 + rng()*80, 12, py + 140 + rng()*120, 5, [0.76,0.88,1.0], 0.18, true);
+          } else if (biomeIdx === 1) {
+            if (rng() < 0.65) drawSakuraTree(mesh, px, py, pz, 1.2 + rng()*0.7);
+            else mesh.cylinder(px, py - 240, pz, 100 + rng()*70, 18, py + 110 + rng()*100, 6, [0.32,0.58,0.40], 0.16, true);
+          } else if (biomeIdx === 2) {
+            mesh.cylinder(px, py - 280, pz, 95 + rng()*70, 55 + rng()*35, py + 150 + rng()*140, 6, C.canyonDark, 0.15, true);
+          } else if (biomeIdx === 3) {
+            // Cyber Tokyo skyscraper towers lining the highway!
+            const bh = 220 + rng() * 240, bw = 42 + rng() * 30;
+            mesh.box(px-bw, py-280, pz-bw, px+bw, py+bh, pz+bw, C.darkNavy, C.slate, 0.22);
+            const neonC = rng() < 0.5 ? C.cyan : C.pink;
+            mesh.box(px-bw-2, py+bh-28, pz-bw-2, px+bw+2, py+bh-10, pz+bw+2, neonC, neonC, -1);
+          } else {
+            drawCrystalSpire(mesh, px, py - 60, pz, 42 + rng()*30, 190 + rng()*160);
+          }
+        }
+      }
+    }
+
+    // ---- BIOME ARCHES / GATES ----
+    if (isZoneStart || id % 2 === 1) {
+      const gatePt = ptAtK(1.5, 0, 0);
+      if (biomeIdx === 1 || biomeIdx === 2) drawToriiGate(mesh, gatePt, gatePt.w);
+      else if (biomeIdx === 3) drawNeonArch(mesh, gatePt, gatePt.w, C.cyan);
+      else if (biomeIdx === 4) drawNeonArch(mesh, gatePt, gatePt.w, C.mintGlow);
+      else drawNeonArch(mesh, gatePt, gatePt.w, C.goldGlow);
+    }
+
+    // ---- HELPERS FOR FEATURES INSIDE THIS CHUNK ----
+    function addKicker(kStart, kEnd, uCenter, halfW, height, vyBoost, col) {
+      const p0 = ptAtK(kStart, uCenter, 0), p1 = ptAtK(kEnd, uCenter, 0);
+      const sub = 5;
+      for (let i = 0; i < sub; i++) {
+        const f0 = i / sub, f1 = (i + 1) / sub;
+        const a = ptAtK(lerp(kStart, kEnd, f0), uCenter, 0);
+        const b = ptAtK(lerp(kStart, kEnd, f1), uCenter, 0);
+        const y0 = height * f0 * f0, y1 = height * f1 * f1;
+        const aL=[a.x-a.rx*halfW, a.y+y0, a.z-a.rz*halfW], aR=[a.x+a.rx*halfW, a.y+y0, a.z+a.rz*halfW];
+        const bL=[b.x-b.rx*halfW, b.y+y1, b.z-b.rz*halfW], bR=[b.x+b.rx*halfW, b.y+y1, b.z+b.rz*halfW];
+        const aLb=[aL[0],a.y,aL[2]], aRb=[aR[0],a.y,aR[2]], bLb=[bL[0],b.y,bL[2]], bRb=[bR[0],b.y,bR[2]];
+        mesh.quad(aL, aR, bR, bL, col, 0.25);
+        mesh.quad(aLb, bLb, bL, aL, C.slate, 0.14);
+        mesh.quad(aR, bR, bRb, aRb, C.slate, 0.14);
+      }
+      const topB = ptAtK(kEnd, uCenter, 0);
+      const tL=[topB.x-topB.rx*halfW, topB.y+height, topB.z-topB.rz*halfW];
+      const tR=[topB.x+topB.rx*halfW, topB.y+height, topB.z+topB.rz*halfW];
+      mesh.quad([tL[0],topB.y,tL[2]], [tR[0],topB.y,tR[2]], tR, tL, C.darkNavy, 0.12);
+      kickers.push({ s0: p0.s, s1: p1.s, u0: uCenter - halfW, u1: uCenter + halfW, h: height, vyBoost });
+    }
+
+    function addRail(k0, k1, u0, u1, hBase, arcH, col, withPizzas = true) {
+      const steps = 10, pts = [];
+      for (let i = 0; i <= steps; i++) {
+        const f = i / steps;
+        const pt = ptAtK(lerp(k0, k1, f), lerp(u0, u1, f), hBase + Math.sin(f * Math.PI) * arcH);
+        pts.push([pt.x, pt.y, pt.z]);
+        if (i > 0) mesh.tube(pts[i-1][0], pts[i-1][1], pts[i-1][2], pt.x, pt.y, pt.z, 3.0, 6, col, -1);
+        if (i % 3 === 0) {
+          const base = ptAtK(lerp(k0, k1, f), lerp(u0, u1, f), 0);
+          if (!samples[clamp(Math.round(lerp(k0, k1, f)), 0, SEGS_PER_CHUNK)].isGap) {
+            mesh.cylinder(base.x, base.y, base.z, 2.2, 2.2, pt.y, 5, C.darkNavy, 0.2, false);
+          }
+        }
+        if (withPizzas && i > 0 && i < steps && i % 2 === 0) {
+          pizzas.push({ x: pt.x, y: pt.y + 20, z: pt.z, got: false, phase: rng() * 6.28 });
+        }
+      }
+      rails.push({ pts, col });
+    }
+
+    function addBoostPad(kf, u, boostSpd) {
+      const pt = ptAtK(kf, u, 1.8);
+      for (let c = -1; c <= 1; c++) {
+        const p2 = ptAtK(kf + c * 0.32, u, 2.2);
+        const l=[p2.x-p2.rx*28,p2.y,p2.z-p2.rz*28], r=[p2.x+p2.rx*28,p2.y,p2.z+p2.rz*28];
+        const f=[p2.x+p2.tx*22,p2.y+p2.ty*22,p2.z+p2.tz*22];
+        mesh.tri(l[0],l[1],l[2], r[0],r[1],r[2], f[0],f[1],f[2], c === 0 ? C.goldGlow : C.cyan, -1);
+      }
+      boostPads.push({ x: pt.x, y: pt.y, z: pt.z, tx: pt.tx, tz: pt.tz, boostSpd });
+    }
+
+    function addSolidObstacle(kf, u, lowOnly = false) {
+      const pt = ptAtK(kf, u, 0);
+      if (biomeIdx === 0) {
+        if (!lowOnly && rng() < 0.52) {
+          drawPineTree(mesh, pt.x, pt.y, pt.z, 0.92);
+          obstacles.push({ type: 'solid', x: pt.x, y: pt.y, z: pt.z, r: 16, h: 74, label: 'PINE TREE', nearMissed: false });
+        } else {
+          drawBoulder(mesh, pt.x, pt.y, pt.z, 22, C.rock);
+          obstacles.push({ type: 'solid', x: pt.x, y: pt.y, z: pt.z, r: 21, h: 28, label: 'ICE BOULDER', nearMissed: false });
+        }
+      } else if (biomeIdx === 1) {
+        if (!lowOnly && rng() < 0.5) {
+          drawSakuraTree(mesh, pt.x, pt.y, pt.z, 0.85);
+          obstacles.push({ type: 'solid', x: pt.x, y: pt.y, z: pt.z, r: 16, h: 64, label: 'SAKURA TREE', nearMissed: false });
+        } else {
+          drawBoulder(mesh, pt.x, pt.y, pt.z, 21, C.rockWarm);
+          obstacles.push({ type: 'solid', x: pt.x, y: pt.y, z: pt.z, r: 20, h: 26, label: 'MOSS BOULDER', nearMissed: false });
+        }
+      } else if (biomeIdx === 2) {
+        drawBoulder(mesh, pt.x, pt.y, pt.z, 24, C.canyonDark);
+        obstacles.push({ type: 'solid', x: pt.x, y: pt.y, z: pt.z, r: 22, h: lowOnly ? 26 : 36, label: 'CANYON ROCK', nearMissed: false });
+      } else if (biomeIdx === 3) {
+        // Highway Cargo Container / Low Barricade
+        const col = rng() < 0.5 ? C.coral : C.orange;
+        const yaw = Math.atan2(-pt.tx, -pt.tz);
+        const hh = lowOnly ? 12 : 18;
+        mesh.obox(pt.x, pt.y + hh, pt.z, 20, hh, 28, yaw, 0, 0, col, 0.22);
+        mesh.obox(pt.x, pt.y + hh*2 + 1, pt.z, 21, 2, 29, yaw, 0, 0, C.goldGlow, -1);
+        obstacles.push({ type: 'solid', x: pt.x, y: pt.y, z: pt.z, r: 24, h: hh*2 + 2, label: 'CARGO CONTAINER', nearMissed: false });
+      } else {
+        if (lowOnly) {
+          drawBoulder(mesh, pt.x, pt.y, pt.z, 21, C.iceDeep);
+          obstacles.push({ type: 'solid', x: pt.x, y: pt.y, z: pt.z, r: 20, h: 26, label: 'GLACIER BLOCK', nearMissed: false });
+        } else {
+          drawCrystalSpire(mesh, pt.x, pt.y, pt.z, 19, 64);
+          obstacles.push({ type: 'solid', x: pt.x, y: pt.y, z: pt.z, r: 19, h: 62, label: 'CRYSTAL SPIRE', nearMissed: false });
+        }
+      }
+    }
+
+    function addHurdle(kf, uCenter, halfSpan) {
+      const pt = ptAtK(kf, uCenter, 0);
+      const l = [pt.x - pt.rx * halfSpan, pt.y + 12, pt.z - pt.rz * halfSpan];
+      const r = [pt.x + pt.rx * halfSpan, pt.y + 12, pt.z + pt.rz * halfSpan];
+      if (biomeIdx === 1 || biomeIdx === 0) {
+        // Jumpable Fallen Timber Log!
+        mesh.tube(l[0], l[1], l[2], r[0], r[1], r[2], 10.5, 7, C.wood, 0.16);
+        mesh.tube(l[0], l[1]+6, l[2], r[0], r[1]+6, r[2], 3.2, 5, C.goldGlow, -1);
+        obstacles.push({ type: 'hurdle', s: pt.s, u0: uCenter - halfSpan, u1: uCenter + halfSpan, x: pt.x, y: pt.y, z: pt.z, h: 21, label: 'FALLEN LOG', cleared: false });
+      } else {
+        // Jumpable Striped Street/Canyon Barrier!
+        mesh.tube(l[0], l[1]+4, l[2], r[0], r[1]+4, r[2], 8.5, 6, C.crimson, 0.20);
+        mesh.tube(l[0], l[1]+10, l[2], r[0], r[1]+10, r[2], 3.5, 5, C.goldGlow, -1);
+        mesh.cylinder(l[0], pt.y, l[2], 4, 4, l[1]+8, 5, C.darkNavy, 0.2, true);
+        mesh.cylinder(r[0], pt.y, r[2], 4, 4, r[1]+8, 5, C.darkNavy, 0.2, true);
+        obstacles.push({ type: 'hurdle', s: pt.s, u0: uCenter - halfSpan, u1: uCenter + halfSpan, x: pt.x, y: pt.y, z: pt.z, h: 22, label: 'ROAD BARRIER', cleared: false });
+      }
+      // Reward pizza hovering right above the hurdle so jumping it feels awesome!
+      pizzas.push({ x: pt.x, y: pt.y + 42, z: pt.z, got: false, phase: rng() * 6.28 });
+    }
+
+    function addPizzaLine(k0, k1, u0, u1, count, arcH = 0) {
+      for (let i = 0; i < count; i++) {
+        const f = count > 1 ? i / (count - 1) : 0.5;
+        const pt = ptAtK(lerp(k0, k1, f), lerp(u0, u1, f), 22 + Math.sin(f * Math.PI) * arcH);
+        pizzas.push({ x: pt.x, y: pt.y, z: pt.z, got: false, phase: f * 3.2 });
+      }
+    }
+
+    // ---- POPULATE OBSTACLES, RAMPS, RAILS & PIZZA LINES BY PATTERN ----
+    const safeW = Math.max(70, desiredW - 38);
+    const kShift = prevEndedWithKicker ? 2.2 : 0; // Keep landing zone clear after big end-of-chunk jump!
+    prevEndedWithKicker = false;
+
+    if (pattern === 'opening') {
+      // Welcoming fast opening drop with pizza line + crisp downhill kicker!
+      addBoostPad(2.2, 0, 680);
+      addPizzaLine(2.0, 8.2, 0, 0, 6, 0);
+      addKicker(8.2, 10.2, 0, 56, 26, 235, biome.kickerCol);
+      addPizzaLine(8.8, 11.6, 0, 0, 3, 45);
+      prevEndedWithKicker = true;
+    } else if (pattern === 'chasm') {
+      // Dramatic Downhill Chasm Jump! Wide central launch ramp + boost + optional Sky-Rail shortcut!
+      addBoostPad(1.8, 0, 780);
+      addKicker(2.2, 4.3, 0, Math.min(96, desiredW * 0.65), 36, 305, biome.kickerCol);
+      // Mid-air pizza arc across the chasm!
+      addPizzaLine(4.5, 9.5, 0, 0, 5, 88);
+      // High-reward side Sky-Rail spanning the entire chasm!
+      const rSide = rng() < 0.5 ? -1 : 1;
+      addRail(3.2, 10.6, rSide * (desiredW * 0.58), rSide * (desiredW * 0.58), 22, 32, biome.railCol, true);
+    } else if (pattern === 'bridge') {
+      // Narrow exposed cliff bridge with center pizza line + 1 jumpable hurdle!
+      addPizzaLine(1.5, 10.5, 0, 0, 6, 0);
+      if (tier >= 1 && rng() < 0.72) addHurdle(Math.min(9.5, 6.2 + kShift * 0.5), 0, 44);
+      addBoostPad(1.4, 0, 700);
+    } else if (pattern === 'ramp_rail') {
+      const side = rng() < 0.5 ? -1 : 1;
+      // Rail on one side loaded with pizzas, kicker + solid obstacle behind it on other side!
+      addRail(2.2, 9.8, side * safeW * 0.62, side * safeW * 0.62, 18, 20, biome.railCol, true);
+      addKicker(2.4 + kShift * 0.3, 4.4 + kShift * 0.3, -side * safeW * 0.35, 52, 30, 260, biome.kickerCol);
+      addSolidObstacle(6.0 + kShift * 0.3, -side * safeW * 0.35, true);
+      addPizzaLine(4.4 + kShift * 0.3, 8.2 + kShift * 0.3, -side * safeW * 0.35, -side * safeW * 0.35, 4, 70);
+      if (tier >= 2) addSolidObstacle(9.8, 0);
+    } else if (pattern === 'hurdles') {
+      // Clean jumpable timber log / road barrier with flanking obstacles & plenty of landing room!
+      const s1 = rng() < 0.5 ? -1 : 1;
+      const h1 = Math.min(6.4, 4.6 + kShift * 0.6);
+      addHurdle(h1, s1 * 24, 56);
+      addSolidObstacle(h1 + 0.3, -s1 * safeW * 0.72);
+      addSolidObstacle(10.2, s1 * safeW * 0.68);
+      addPizzaLine(1.8, h1 - 0.8, 0, s1 * 24, 3, 0);
+      addPizzaLine(h1 + 1.2, 10.6, s1 * 24, -s1 * 28, 3, 0);
+    } else if (pattern === 'chute') {
+      // Steep biome-entry speed drop with boost pads & flanking obstacles!
+      addBoostPad(2.4, 0, 800);
+      addPizzaLine(2.0, 10.5, 0, (rng() < 0.5 ? -1 : 1) * 45, 7, 0);
+      addSolidObstacle(5.5 + kShift * 0.4, -safeW * 0.68);
+      addSolidObstacle(5.5 + kShift * 0.4, safeW * 0.68);
+      addKicker(8.4, 10.4, 0, 54, 28, 250, biome.kickerCol);
+      prevEndedWithKicker = true;
+    } else {
+      // Classic Downhill Slalom Carve! Guaranteed open carving lane following the pizza trail!
+      const dir = rng() < 0.5 ? -1 : 1;
+      const laneA = dir * safeW * 0.54;
+      const laneB = -dir * safeW * 0.54;
+      const k1 = Math.min(4.8, 2.8 + kShift);
+      addSolidObstacle(k1, -laneA);
+      addSolidObstacle(k1 + 0.3, 0);
+      addSolidObstacle(Math.min(7.8, 6.4 + kShift * 0.4), -laneB);
+      addSolidObstacle(9.8, -laneA * 0.85);
+      if (tier >= 2) addSolidObstacle(6.8, laneB * 0.15);
+      addPizzaLine(1.5, 6.2, laneA, laneB, 4, 0);
+      addPizzaLine(6.8, 10.8, laneB, laneA * 0.8, 4, 0);
+    }
+
+    const chunk = {
+      id, biomeIdx, tier, pattern, sStart, sEnd: curS,
+      samples, obstacles, kickers, rails, pizzas, boostPads,
+      mesh, vbo: null, vertCount: mesh.count
+    };
+    chunks.push(chunk);
+    return chunk;
+  }
+
+  function ensureHorizon(playerS, onDisposeChunk = null) {
+    while (chunks.length === 0 || chunks[chunks.length - 1].sEnd < playerS + 8600) {
+      generateNextChunk();
+    }
+    while (chunks.length > 16 && chunks[0].sEnd < playerS - 1800) {
+      const old = chunks.shift();
+      if (onDisposeChunk) onDisposeChunk(old);
+    }
+  }
+
+  function findChunkByS(s) {
+    for (let i = 0; i < chunks.length; i++) {
+      if (s >= chunks[i].sStart && s <= chunks[i].sEnd) return chunks[i];
+    }
+    return chunks[chunks.length - 1] || null;
+  }
+
+  function pointAt(s, u = 0, yOff = 0) {
+    const ch = findChunkByS(s);
+    if (!ch) return { x: 0, y: 4800, z: 0, tx: 0, ty: -0.2, tz: -0.98, rx: 1, ry: 0, rz: 0, nx: 0, ny: 0.98, nz: -0.2, w: 195, biomeIdx: 0, isGap: false };
+    const samples = ch.samples;
+    const localF = clamp((s - ch.sStart) / SEG_LEN, 0, SEGS_PER_CHUNK - 0.0001);
+    const idx = Math.floor(localF), t = localF - idx;
+    const a = samples[idx], b = samples[idx + 1];
+    return {
+      s,
+      x: lerp(a.x, b.x, t) + lerp(a.rx, b.rx, t) * u + lerp(a.nx, b.nx, t) * yOff,
+      y: lerp(a.y, b.y, t) + lerp(a.ry, b.ry, t) * u + lerp(a.ny, b.ny, t) * yOff,
+      z: lerp(a.z, b.z, t) + lerp(a.rz, b.rz, t) * u + lerp(a.nz, b.nz, t) * yOff,
+      tx: lerp(a.tx, b.tx, t), ty: lerp(a.ty, b.ty, t), tz: lerp(a.tz, b.tz, t),
+      rx: lerp(a.rx, b.rx, t), ry: lerp(a.ry, b.ry, t), rz: lerp(a.rz, b.rz, t),
+      nx: lerp(a.nx, b.nx, t), ny: lerp(a.ny, b.ny, t), nz: lerp(a.nz, b.nz, t),
+      w: lerp(a.w, b.w, t), biomeIdx: ch.biomeIdx, isGap: b.isGap
+    };
+  }
+
+  // Exact track query across nearby chunks (respects Chasm Gaps & Open Cliff Edges!)
+  function sampleTrack(x, z, curY, hintS) {
+    let best = null, bestScore = 1e9;
+    for (let ci = 0; ci < chunks.length; ci++) {
+      const ch = chunks[ci];
+      if (ch.sEnd < hintS - 800 || ch.sStart > hintS + 1400) continue;
+      const samps = ch.samples;
+      for (let i = 0; i < SEGS_PER_CHUNK; i++) {
+        const a = samps[i], b = samps[i + 1];
+        const vx = b.x - a.x, vz = b.z - a.z;
+        const l2 = vx*vx + vz*vz || 1;
+        const t = clamp(((x - a.x)*vx + (z - a.z)*vz) / l2, 0, 1);
+        const cx = lerp(a.x, b.x, t), cy = lerp(a.y, b.y, t), cz = lerp(a.z, b.z, t);
+        const rx = lerp(a.rx, b.rx, t), ry = lerp(a.ry, b.ry, t), rz = lerp(a.rz, b.rz, t);
+        const w = lerp(a.w, b.w, t);
+        const dx = x - cx, dz = z - cz;
+        const u = dx * rx + dz * rz;
+        const distLat = Math.abs(u);
+        const distToSeg = Math.hypot(dx, dz);
+        if (distLat > w + 75 || distToSeg > w + 130) continue;
+        const surfY = cy + ry * u;
+        const score = Math.abs(curY - surfY) * 0.4 + distToSeg;
+        if (score < bestScore) {
+          bestScore = score;
+          const sPos = lerp(a.s, b.s, t);
+          // Check open cliff edge! If unguarded and beyond road edge, NO ground surface!
+          const offLeft = (u < -w - 6 && !a.wallL);
+          const offRight = (u > w + 6 && !a.wallR);
+          const hasRoad = !b.isGap && !offLeft && !offRight;
+          let finalY = surfY, kickerHit = null;
+          if (hasRoad) {
+            for (const kr of ch.kickers) {
+              if (sPos >= kr.s0 && sPos <= kr.s1 && u >= kr.u0 && u <= kr.u1) {
+                const kt = (sPos - kr.s0) / (kr.s1 - kr.s0);
+                finalY += kr.h * kt * kt;
+                kickerHit = { kt, kr };
+              }
+            }
+          }
+          best = {
+            hasRoad, isGap: b.isGap, y: finalY, refY: surfY, s: sPos, u, w,
+            wallL: a.wallL, wallR: a.wallR, biomeIdx: ch.biomeIdx, chunk: ch,
+            tx: lerp(a.tx, b.tx, t), ty: lerp(a.ty, b.ty, t), tz: lerp(a.tz, b.tz, t),
+            rx, ry, rz,
+            nx: lerp(a.nx, b.nx, t), ny: lerp(a.ny, b.ny, t), nz: lerp(a.nz, b.nz, t),
+            kickerHit
+          };
+        }
+      }
+    }
+    return best;
+  }
+
+  function findNearestRail(x, y, z, hintS, maxH = 56, maxVUp = 52, maxVDown = 28, excludeRef = null) {
+    let best = null, bestD2 = 1e9;
+    for (let ci = 0; ci < chunks.length; ci++) {
+      const ch = chunks[ci];
+      if (ch.sEnd < hintS - 400 || ch.sStart > hintS + 1000) continue;
+      for (let ri = 0; ri < ch.rails.length; ri++) {
+        const rail = ch.rails[ri];
+        if (rail === excludeRef) continue;
+        const pts = rail.pts;
+        for (let si = 0; si < pts.length - 1; si++) {
+          const a = pts[si], b = pts[si + 1];
+          const dx = b[0]-a[0], dy = b[1]-a[1], dz = b[2]-a[2], l2 = dx*dx+dy*dy+dz*dz || 1;
+          const t = clamp(((x-a[0])*dx + (y-a[1])*dy + (z-a[2])*dz) / l2, 0, 1);
+          const px = a[0]+dx*t, py = a[1]+dy*t, pz = a[2]+dz*t;
+          const hd = Math.hypot(x-px, z-pz), dyR = y - py;
+          if (hd <= maxH && dyR <= maxVUp && dyR >= -maxVDown) {
+            const d2 = hd*hd + dyR*dyR;
+            if (d2 < bestD2) { bestD2 = d2; best = { rail, segIdx: si, t, px, py, pz }; }
+          }
+        }
+      }
+    }
+    return best;
+  }
+
+  // Prime initial mountain chunks
+  ensureHorizon(0);
+
+  return { chunks, ensureHorizon, pointAt, sampleTrack, findNearestRail, SEG_LEN, SEGS_PER_CHUNK, CHUNKS_PER_BIOME };
+}
+
+// ============================================================================
+// 4. ANIME CEL-SHADED WEBGL2 RENDERER (MRT INK OUTLINES + SPEED LINES + CLOUDS!)
+// ============================================================================
+function createAnimeRenderer(canvas) {
+  let gl = canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' });
+  let isGL2 = !!gl;
+  if (!gl) {
+    gl = canvas.getContext('webgl', { antialias: true }) || canvas.getContext('experimental-webgl');
+  }
+  if (!gl) throw new Error('WebGL unavailable in this browser');
+
+  function compile(type, src) {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) + '\n' + src);
+    return s;
+  }
+  function link(vs, fs) {
+    const p = gl.createProgram(), v = compile(gl.VERTEX_SHADER, vs), f = compile(gl.FRAGMENT_SHADER, fs);
+    gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    gl.deleteShader(v); gl.deleteShader(f); return p;
+  }
+
+  // ---- DIRECT SINGLE-PASS ANIME CEL SHADERS (GLSL ES 1.00 — works on EVERY WebGL1 & WebGL2 browser!) ----
+  const directLitProg = link(`
+    attribute vec3 aPos; attribute vec3 aNrm; attribute vec3 aCol; attribute float aSpec;
+    uniform mat4 uMVP;
+    varying vec3 vN; varying vec3 vCol; varying vec3 vPos; varying float vSpec;
+    void main() {
+      vN = aNrm; vCol = aCol; vPos = aPos; vSpec = aSpec;
+      gl_Position = uMVP * vec4(aPos, 1.0);
+    }
+  `, `
+    precision highp float;
+    varying vec3 vN; varying vec3 vCol; varying vec3 vPos; varying float vSpec;
+    uniform vec3 uCam; uniform vec3 uFogCol; uniform vec3 uSunDir;
+    void main() {
+      vec3 n = normalize(vN);
+      vec3 v = normalize(uCam - vPos);
+      float dist = length(uCam - vPos);
+      float fogF = smoothstep(3200.0, 9600.0, dist);
+      if (vSpec < 0.0) { gl_FragColor = vec4(mix(vCol * 1.06, uFogCol, fogF * 0.65), 1.0); return; }
+      float ndl = dot(n, normalize(uSunDir));
+      float band1 = smoothstep(-0.08, -0.02, ndl);
+      float band2 = smoothstep(0.46, 0.52, ndl);
+      vec3 lightCol = mix(vec3(0.44, 0.48, 0.72), mix(vec3(0.84, 0.85, 0.94), vec3(1.10, 1.06, 0.98), band2), band1);
+      vec3 col = vCol * lightCol;
+      if (vSpec > 0.0) {
+        vec3 h = normalize(normalize(uSunDir) + v);
+        col += vec3(1.0, 0.98, 0.94) * step(0.55, pow(max(dot(n, h), 0.0), 36.0)) * vSpec * 0.65;
+      }
+      // Crisp anime ink silhouette rim in single-pass mode
+      float ndv = max(dot(n, v), 0.0);
+      float inkEdge = 1.0 - smoothstep(0.16, 0.24, ndv);
+      col = mix(col, vec3(0.055, 0.068, 0.145), inkEdge * 0.78);
+      gl_FragColor = vec4(mix(col, uFogCol, fogF), 1.0);
+    }
+  `);
+
+  const directSkyProg = link(`
+    attribute vec3 aPos;
+    uniform mat4 uMVP;
+    varying vec3 vDir;
+    void main() { vDir = aPos; gl_Position = uMVP * vec4(aPos * 12000.0, 1.0); }
+  `, `
+    precision highp float;
+    varying vec3 vDir;
+    uniform float uTime;
+    uniform vec3 uSkyTop, uSkyMid, uSkyHor, uCloudTop, uCloudBot, uSunCol, uSunDir;
+    uniform float uStarAmt, uAuroraAmt;
+    float hash3(vec3 p) { return fract(sin(dot(p, vec3(12.9898,78.233,37.719))) * 43758.5453); }
+    float vnoise(vec2 p) {
+      vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hash3(vec3(i,1.0)), hash3(vec3(i+vec2(1.0,0.0),1.0)), f.x),
+                 mix(hash3(vec3(i+vec2(0.0,1.0),1.0)), hash3(vec3(i+vec2(1.0,1.0),1.0)), f.x), f.y);
+    }
+    float fbm(vec2 p) { return vnoise(p)*0.55 + vnoise(p*2.05+3.1)*0.30 + vnoise(p*4.1+7.4)*0.15; }
+    void main() {
+      vec3 d = normalize(vDir); float h = d.y;
+      vec3 col = mix(uSkyHor, uSkyMid, smoothstep(-0.04, 0.24, h));
+      col = mix(col, uSkyTop, smoothstep(0.18, 0.68, h));
+      if (h < 0.02) {
+        vec2 cp = d.xz / (abs(h) + 0.14);
+        col = mix(col, mix(uCloudBot, uCloudTop, smoothstep(0.42, 0.48, fbm(cp*0.45 + vec2(0.0, uTime*0.06)))), smoothstep(0.02, -0.10, h));
+      }
+      float sDot = max(dot(d, normalize(uSunDir)), 0.0);
+      col = mix(col, uSunCol * 1.15, clamp(smoothstep(0.9965, 0.9974, sDot) + smoothstep(0.985, 0.992, sDot)*0.35, 0.0, 1.0));
+      if (h > -0.02 && h < 0.48) {
+        float az = atan(d.x, -d.z);
+        vec2 uv = vec2(az * 2.4 + uTime * 0.015, h * 5.2);
+        float cs = fbm(uv)*0.72 + fbm(uv*1.9 + vec2(1.7,-0.6))*0.28 - abs(h - 0.14)*1.65;
+        col = mix(col, mix(uCloudBot, uCloudTop, smoothstep(0.39, 0.43, cs + (h - 0.10)*0.55)), smoothstep(0.36, 0.39, cs)*smoothstep(0.46, 0.28, h));
+      }
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `);
+
+  // ---- WEBGL2 MRT INK OUTLINE + MANGA SPEED LINES PIPELINE (auto-falls back to direct if unsupported!) ----
+  let usePost = false, litProg = null, skyProg = null, postProg = null;
+  if (isGL2) {
+    try {
+      litProg = link(`#version 300 es
+        in vec3 aPos; in vec3 aNrm; in vec3 aCol; in float aSpec;
+        uniform mat4 uMVP;
+        out vec3 vN; out vec3 vCol; out vec3 vPos; out float vSpec;
+        void main() {
+          vN = aNrm; vCol = aCol; vPos = aPos; vSpec = aSpec;
+          gl_Position = uMVP * vec4(aPos, 1.0);
+        }
+      `, `#version 300 es
+        precision highp float;
+        in vec3 vN; in vec3 vCol; in vec3 vPos; in float vSpec;
+        uniform vec3 uCam; uniform vec3 uFogCol; uniform vec3 uSunDir;
+        layout(location = 0) out vec4 outColor;
+        layout(location = 1) out vec4 outGbuf;
+        void main() {
+          vec3 n = normalize(vN);
+          vec3 v = normalize(uCam - vPos);
+          float dist = length(uCam - vPos);
+          float fogF = smoothstep(3200.0, 9600.0, dist);
+          float logD = clamp(log2(1.0 + dist * 0.015) / 8.5, 0.0, 1.0);
+          outGbuf = vec4(n * 0.5 + 0.5, logD);
+          if (vSpec < 0.0) { outColor = vec4(mix(vCol * 1.06, uFogCol, fogF * 0.65), 1.0); return; }
+          float ndl = dot(n, normalize(uSunDir));
+          float band1 = smoothstep(-0.08, -0.02, ndl);
+          float band2 = smoothstep(0.46, 0.52, ndl);
+          vec3 lightCol = mix(vec3(0.44, 0.48, 0.72), mix(vec3(0.84, 0.85, 0.94), vec3(1.10, 1.06, 0.98), band2), band1);
+          float hatch = step(0.45, fract((gl_FragCoord.x + gl_FragCoord.y) * 0.16));
+          lightCol *= mix(1.0 - 0.06 * hatch, 1.0, band1);
+          vec3 col = vCol * lightCol;
+          if (vSpec > 0.0) {
+            vec3 h = normalize(normalize(uSunDir) + v);
+            col += vec3(1.0, 0.98, 0.94) * step(0.55, pow(max(dot(n, h), 0.0), 36.0)) * vSpec * 0.65;
+          }
+          float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0);
+          col += vec3(0.95, 0.96, 1.0) * smoothstep(0.42, 0.50, rim) * 0.24 * (0.4 + 0.6 * band1);
+          outColor = vec4(mix(col, uFogCol, fogF), 1.0);
+        }
+      `);
+
+      skyProg = link(`#version 300 es
+        in vec3 aPos; uniform mat4 uMVP; out vec3 vDir;
+        void main() { vDir = aPos; gl_Position = uMVP * vec4(aPos * 12000.0, 1.0); }
+      `, `#version 300 es
+        precision highp float;
+        in vec3 vDir; uniform float uTime;
+        uniform vec3 uSkyTop, uSkyMid, uSkyHor, uCloudTop, uCloudBot, uSunCol, uSunDir;
+        uniform float uStarAmt, uAuroraAmt;
+        layout(location = 0) out vec4 outColor;
+        layout(location = 1) out vec4 outGbuf;
+        float hash3(vec3 p) { return fract(sin(dot(p, vec3(12.9898,78.233,37.719))) * 43758.5453); }
+        float vnoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          float a = hash3(vec3(i, 1.0)), b = hash3(vec3(i + vec2(1.0,0.0), 1.0));
+          float c = hash3(vec3(i + vec2(0.0,1.0), 1.0)), d = hash3(vec3(i + vec2(1.0,1.0), 1.0));
+          return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+        }
+        float fbm(vec2 p) { return vnoise(p)*0.55 + vnoise(p*2.05 + 3.1)*0.30 + vnoise(p*4.1 + 7.4)*0.15; }
+        void main() {
+          vec3 d = normalize(vDir); float h = d.y;
+          vec3 col = mix(uSkyHor, uSkyMid, smoothstep(-0.04, 0.24, h));
+          col = mix(col, uSkyTop, smoothstep(0.18, 0.68, h));
+          if (h < 0.02) {
+            vec2 cp = d.xz / (abs(h) + 0.14);
+            col = mix(col, mix(uCloudBot, uCloudTop, smoothstep(0.42, 0.48, fbm(cp*0.45 + vec2(0.0, uTime*0.06)))), smoothstep(0.02, -0.10, h));
+          }
+          float sDot = max(dot(d, normalize(uSunDir)), 0.0);
+          col = mix(col, uSunCol * 1.15, clamp(smoothstep(0.9965, 0.9974, sDot) + smoothstep(0.985, 0.992, sDot)*0.35, 0.0, 1.0));
+          if (h > -0.02 && h < 0.48) {
+            float az = atan(d.x, -d.z);
+            vec2 uv = vec2(az * 2.4 + uTime * 0.015, h * 5.2);
+            float cs = fbm(uv)*0.72 + fbm(uv*1.9 + vec2(1.7,-0.6))*0.28 - abs(h - 0.14)*1.65;
+            col = mix(col, mix(uCloudBot, uCloudTop, smoothstep(0.39, 0.43, cs + (h - 0.10)*0.55)), smoothstep(0.36, 0.39, cs)*smoothstep(0.46, 0.28, h));
+          }
+          if (uAuroraAmt > 0.01 && h > 0.04) {
+            float t = uTime * 0.22;
+            float b1 = h - (0.20 + 0.05*sin(d.x*4.5 + t*2.0) + 0.025*sin(d.x*9.5 - t*2.6));
+            float cur = 0.5 + 0.5*sin(d.x*16.0 + t*2.5);
+            col += vec3(0.16, 0.96, 0.68) * smoothstep(0.18, 0.24, exp(-b1*b1*520.0) * (0.4 + 0.6*cur)) * 0.52 * uAuroraAmt;
+          }
+          if (uStarAmt > 0.01 && h > 0.10) {
+            float st = hash3(floor(d * 185.0));
+            col += vec3(1.0, 0.98, 0.92) * step(0.987, st) * smoothstep(0.10, 0.28, h) * (0.5 + 0.5*sin(uTime*(2.0+st*4.0)+st*35.0)) * uStarAmt;
+          }
+          if (h > -0.10 && h < 0.14) {
+            float az = atan(d.x, -d.z);
+            float peak = 0.032 + 0.042 * abs(sin(az * 4.5 + 0.4)) + 0.024 * abs(sin(az * 11.0 - 1.1));
+            col = mix(col, mix(uCloudBot * 0.72, uSkyMid * 0.78, 0.45), smoothstep(peak+0.004, peak-0.002, h)*smoothstep(-0.09, -0.02, h)*0.85);
+          }
+          outColor = vec4(col, 1.0);
+          outGbuf = vec4(0.5, 0.5, 1.0, 1.0);
+        }
+      `);
+
+      postProg = link(`#version 300 es
+        in vec2 aUV; out vec2 vUV;
+        void main() { vUV = aUV; gl_Position = vec4(aUV * 2.0 - 1.0, 0.0, 1.0); }
+      `, `#version 300 es
+        precision highp float;
+        in vec2 vUV;
+        uniform sampler2D uColorTex; uniform sampler2D uGbufTex;
+        uniform vec2 uTexel; uniform float uTime; uniform float uSpeedLine; uniform float uFlash;
+        out vec4 fragColor;
+        void main() {
+          vec3 col = texture(uColorTex, vUV).rgb;
+          vec4 c = texture(uGbufTex, vUV);
+          vec4 t1 = texture(uGbufTex, vUV + vec2( uTexel.x,  uTexel.y));
+          vec4 t2 = texture(uGbufTex, vUV + vec2(-uTexel.x, -uTexel.y));
+          vec4 t3 = texture(uGbufTex, vUV + vec2( uTexel.x, -uTexel.y));
+          vec4 t4 = texture(uGbufTex, vUV + vec2(-uTexel.x,  uTexel.y));
+          float depthDiff = max(abs(t1.a - t2.a), abs(t3.a - t4.a));
+          float nrmDiff   = max(length(t1.rgb - t2.rgb), length(t3.rgb - t4.rgb));
+          float isScene = step(c.a, 0.992);
+          float nearW = 1.0 - smoothstep(0.55, 0.96, c.a);
+          float ink = clamp(max(smoothstep(0.011, 0.026, depthDiff)*(0.5+0.5*nearW), smoothstep(0.32, 0.52, nrmDiff)*nearW*0.82) * isScene, 0.0, 1.0);
+          col = mix(col, vec3(0.055, 0.068, 0.145), ink * 0.92);
+          if (uSpeedLine > 0.02) {
+            vec2 p = (vUV - 0.5) * vec2(1.78, 1.0);
+            float ray = sin(atan(p.y, p.x)*44.0 + floor(uTime*18.0)*1.9) * sin(atan(p.y, p.x)*23.0 - floor(uTime*15.0)*2.7);
+            col = mix(col, vec3(1.0, 0.99, 0.95), step(0.62, ray) * smoothstep(0.46, 0.88, length(p)) * uSpeedLine * 0.65);
+          }
+          if (uFlash > 0.01) col = mix(col, vec3(1.0, 0.96, 0.86), uFlash * 0.45);
+          float luma = dot(col, vec3(0.299, 0.587, 0.114));
+          fragColor = vec4(clamp(mix(vec3(luma), col, 1.12), 0.0, 1.0), 1.0);
+        }
+      `);
+      usePost = true;
+    } catch (_) {
+      usePost = false;
+    }
+  }
+
+  const skyVbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, skyVbo);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+    -1,-1,-1,1,-1,-1,1,1,-1,-1,-1,-1,1,1,-1,-1,1,-1, -1,-1,1,1,1,1,1,-1,1,-1,-1,1,-1,1,1,1,1,1,
+    -1,-1,-1,-1,1,1,-1,-1,1,-1,-1,-1,-1,1,-1,-1,1,1, 1,-1,-1,1,-1,1,1,1,1,1,-1,-1,1,1,1,1,1,-1,
+    -1,1,-1,1,1,1,-1,1,1,-1,1,-1,1,1,-1,1,1,1, -1,-1,-1,-1,-1,1,1,-1,1,-1,-1,-1,1,-1,1,1,-1,-1
+  ]), gl.STATIC_DRAW);
+  const quadVbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quadVbo);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0,0, 1,0, 1,1, 0,0, 1,1, 0,1]), gl.STATIC_DRAW);
+  const dynVbo = gl.createBuffer();
+
+  let fbo = null, colorTex = null, gbufTex = null, depthRb = null, fboW = 0, fboH = 0;
+  function ensureFbo(w, h) {
+    if (!usePost || (fbo && fboW === w && fboH === h)) return;
+    if (fbo) { gl.deleteFramebuffer(fbo); gl.deleteTexture(colorTex); gl.deleteTexture(gbufTex); gl.deleteRenderbuffer(depthRb); }
+    fboW = w; fboH = h;
+    fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    function makeTex(attach) {
+      const tx = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tx);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, attach, gl.TEXTURE_2D, tx, 0);
+      return tx;
+    }
+    colorTex = makeTex(gl.COLOR_ATTACHMENT0);
+    gbufTex = makeTex(gl.COLOR_ATTACHMENT1);
+    depthRb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, depthRb);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depthRb);
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) usePost = false;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  function getLitLocs(prog) {
+    return {
+      aPos: gl.getAttribLocation(prog, 'aPos'), aNrm: gl.getAttribLocation(prog, 'aNrm'),
+      aCol: gl.getAttribLocation(prog, 'aCol'), aSpec: gl.getAttribLocation(prog, 'aSpec'),
+      uMVP: gl.getUniformLocation(prog, 'uMVP'), uCam: gl.getUniformLocation(prog, 'uCam'),
+      uFogCol: gl.getUniformLocation(prog, 'uFogCol'), uSunDir: gl.getUniformLocation(prog, 'uSunDir')
+    };
+  }
+  function getSkyLocs(prog) {
+    return {
+      aPos: gl.getAttribLocation(prog, 'aPos'), uMVP: gl.getUniformLocation(prog, 'uMVP'),
+      uTime: gl.getUniformLocation(prog, 'uTime'),
+      uSkyTop: gl.getUniformLocation(prog, 'uSkyTop'), uSkyMid: gl.getUniformLocation(prog, 'uSkyMid'),
+      uSkyHor: gl.getUniformLocation(prog, 'uSkyHor'), uCloudTop: gl.getUniformLocation(prog, 'uCloudTop'),
+      uCloudBot: gl.getUniformLocation(prog, 'uCloudBot'), uSunCol: gl.getUniformLocation(prog, 'uSunCol'),
+      uSunDir: gl.getUniformLocation(prog, 'uSunDir'),
+      uStarAmt: gl.getUniformLocation(prog, 'uStarAmt'), uAuroraAmt: gl.getUniformLocation(prog, 'uAuroraAmt')
+    };
+  }
+
+  const dLitLoc = getLitLocs(directLitProg);
+  const dSkyLoc = getSkyLocs(directSkyProg);
+  const mLitLoc = litProg ? getLitLocs(litProg) : null;
+  const mSkyLoc = skyProg ? getSkyLocs(skyProg) : null;
+  const postLoc = postProg ? {
+    aUV: gl.getAttribLocation(postProg, 'aUV'),
+    uColorTex: gl.getUniformLocation(postProg, 'uColorTex'), uGbufTex: gl.getUniformLocation(postProg, 'uGbufTex'),
+    uTexel: gl.getUniformLocation(postProg, 'uTexel'), uTime: gl.getUniformLocation(postProg, 'uTime'),
+    uSpeedLine: gl.getUniformLocation(postProg, 'uSpeedLine'), uFlash: gl.getUniformLocation(postProg, 'uFlash')
+  } : null;
+
+  function disableAllAttribs() {
+    for (let i = 0; i < 4; i++) gl.disableVertexAttribArray(i);
+  }
+  function bindLitAttribs(loc, vbo) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.enableVertexAttribArray(loc.aPos);  gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, 40, 0);
+    gl.enableVertexAttribArray(loc.aNrm);  gl.vertexAttribPointer(loc.aNrm, 3, gl.FLOAT, false, 40, 12);
+    gl.enableVertexAttribArray(loc.aCol);  gl.vertexAttribPointer(loc.aCol, 3, gl.FLOAT, false, 40, 24);
+    gl.enableVertexAttribArray(loc.aSpec); gl.vertexAttribPointer(loc.aSpec, 1, gl.FLOAT, false, 40, 36);
+  }
+
+  return {
+    uploadChunk: (ch) => {
+      if (ch.vbo || !ch.mesh) return;
+      ch.vbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, ch.vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, ch.mesh.view(), gl.STATIC_DRAW);
+      ch.vertCount = ch.mesh.count;
+      ch.mesh = null;
+    },
+    disposeChunk: (ch) => { if (ch.vbo) { gl.deleteBuffer(ch.vbo); ch.vbo = null; } },
+    renderFrame: (mvp, mvpSky, cam, time, chunks, dyn, skyState, speedLine, flashAmt) => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+      const w = Math.max(2, Math.floor(canvas.clientWidth * dpr));
+      const h = Math.max(2, Math.floor(canvas.clientHeight * dpr));
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      ensureFbo(w, h);
+
+      const activeSkyProg = usePost ? skyProg : directSkyProg;
+      const activeSkyLoc  = usePost ? mSkyLoc : dSkyLoc;
+      const activeLitProg = usePost ? litProg : directLitProg;
+      const activeLitLoc  = usePost ? mLitLoc : dLitLoc;
+
+      if (usePost) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+        gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+      } else {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      }
+
+      gl.viewport(0, 0, w, h);
+      gl.clearColor(skyState.fog[0], skyState.fog[1], skyState.fog[2], 1.0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      const sunDir = [-0.36, 0.34, -0.87];
+
+      // 1. Anime Sky + Cumulus Clouds
+      disableAllAttribs();
+      gl.disable(gl.DEPTH_TEST);
+      gl.useProgram(activeSkyProg);
+      gl.uniformMatrix4fv(activeSkyLoc.uMVP, false, mvpSky);
+      gl.uniform1f(activeSkyLoc.uTime, time);
+      gl.uniform3fv(activeSkyLoc.uSkyTop, skyState.top);
+      gl.uniform3fv(activeSkyLoc.uSkyMid, skyState.mid);
+      gl.uniform3fv(activeSkyLoc.uSkyHor, skyState.hor);
+      gl.uniform3fv(activeSkyLoc.uCloudTop, skyState.cTop);
+      gl.uniform3fv(activeSkyLoc.uCloudBot, skyState.cBot);
+      gl.uniform3fv(activeSkyLoc.uSunCol, skyState.sun);
+      gl.uniform3fv(activeSkyLoc.uSunDir, sunDir);
+      if (activeSkyLoc.uStarAmt) gl.uniform1f(activeSkyLoc.uStarAmt, skyState.stars);
+      if (activeSkyLoc.uAuroraAmt) gl.uniform1f(activeSkyLoc.uAuroraAmt, skyState.aurora);
+      gl.bindBuffer(gl.ARRAY_BUFFER, skyVbo);
+      gl.enableVertexAttribArray(activeSkyLoc.aPos);
+      gl.vertexAttribPointer(activeSkyLoc.aPos, 3, gl.FLOAT, false, 12, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 36);
+
+      // 2. Cel-Shaded World Chunks & Dynamic Actors
+      disableAllAttribs();
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+      gl.useProgram(activeLitProg);
+      gl.uniformMatrix4fv(activeLitLoc.uMVP, false, mvp);
+      gl.uniform3f(activeLitLoc.uCam, cam[0], cam[1], cam[2]);
+      gl.uniform3fv(activeLitLoc.uFogCol, skyState.fog);
+      gl.uniform3fv(activeLitLoc.uSunDir, sunDir);
+
+      for (let i = 0; i < chunks.length; i++) {
+        const ch = chunks[i];
+        if (!ch.vbo || ch.vertCount <= 0) continue;
+        bindLitAttribs(activeLitLoc, ch.vbo);
+        gl.drawArrays(gl.TRIANGLES, 0, ch.vertCount);
+      }
+      if (dyn.count > 0) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, dynVbo);
+        gl.bufferData(gl.ARRAY_BUFFER, dyn.view(), gl.DYNAMIC_DRAW);
+        bindLitAttribs(activeLitLoc, dynVbo);
+        gl.drawArrays(gl.TRIANGLES, 0, dyn.count);
+      }
+
+      // 3. Fullscreen Anime Ink Outline & Manga Speed-Line Post Pass!
+      if (usePost) {
+        disableAllAttribs();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.disable(gl.DEPTH_TEST);
+        gl.viewport(0, 0, w, h);
+        gl.useProgram(postProg);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, colorTex); gl.uniform1i(postLoc.uColorTex, 0);
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, gbufTex);  gl.uniform1i(postLoc.uGbufTex, 1);
+        gl.uniform2f(postLoc.uTexel, 1.25 / w, 1.25 / h);
+        gl.uniform1f(postLoc.uTime, time);
+        gl.uniform1f(postLoc.uSpeedLine, speedLine);
+        gl.uniform1f(postLoc.uFlash, flashAmt);
+        gl.bindBuffer(gl.ARRAY_BUFFER, quadVbo);
+        gl.enableVertexAttribArray(postLoc.aUV);
+        gl.vertexAttribPointer(postLoc.aUV, 2, gl.FLOAT, false, 8, 0);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+      }
+    }
+  };
+}
+
+// ============================================================================
+// 5. INFINITE DOWNHILL SIMULATION (CARVING, OBSTACLES, CHASMS, PIZZAS, WIPEOUT!)
+// ============================================================================
+function createDownhillSimulation(seed = 42069, callbacks = {}) {
+  const onCallout = callbacks.onCallout || (() => {});
+  const onParticles = callbacks.onParticles || (() => {});
+  const onSound = callbacks.onSound || (() => {});
+  const onGrindAudio = callbacks.onGrindAudio || (() => {});
+  const onZoneChange = callbacks.onZoneChange || (() => {});
+  const onDisposeChunk = callbacks.onDisposeChunk || (() => {});
+  const onWipeout = callbacks.onWipeout || (() => {});
+
+  let mountain = createInfiniteMountain(seed);
+  const startPt = mountain.pointAt(55, 0, 0);
+  const startYaw = Math.atan2(-startPt.tx, -startPt.tz);
+
+  const p = {
+    x: startPt.x, y: startPt.y, z: startPt.z,
+    vx: startPt.tx * 290, vy: 0, vz: startPt.tz * 290,
+    yaw: startYaw, pitch: 0, roll: 0,
+    grounded: true, crouch: 0, airTime: 0,
+    boardFlip: 0, boardFlipVel: 0, boardSpin: 0, boardSpinVel: 0, flipPitch: 0, flipPitchVel: 0,
+    grinding: false, grindRail: null, lastGrindRail: null, grindSegIdx: 0, grindT: 0, grindSpd: 0, grindCooldown: 0,
+    carving: false, carveDir: 0, carveCharge: 0,
+    boostMeter: 30, boostActive: 0,
+    rankMeter: 0, pizzas: 0, streak: 0, streakTimer: 0,
+    distance: 0, topSpeed: 0, s: 55,
+    zoneIdx: 0, zonesCleared: 1, biomeIdx: 0,
+    dead: false, deadTimer: 0, deathReason: '',
+    tumbleYaw: 0, tumblePitch: 0,
+    outfitIdx: 0, shake: 0, flash: 0,
+    closeCalls: 0, hurdlesCleared: 0, grinds: 0,
+    scrapeCooldown: 0, bumpCooldown: 0, jumpBuffer: 0,
+  };
+
+  // Ambient friendly downhill skaters carving down ahead (bump for fun + bonus pizza, NEVER lethal!)
+  const buddies = [];
+  function spawnBuddies() {
+    buddies.length = 0;
+    for (let i = 0; i < 3; i++) {
+      const bs = p.s + 520 + i * 740;
+      const bu = (i % 2 === 0 ? -1 : 1) * 52;
+      const bp = mountain.pointAt(bs, bu, 0);
+      buddies.push({
+        id: i, outfit: SKATER_OUTFITS[(i + 2) % SKATER_OUTFITS.length],
+        s: bs, u: bu, targetU: bu, laneTimer: 1.5 + i * 0.5, spd: 370 + i * 32,
+        x: bp.x, y: bp.y, z: bp.z, yaw: Math.atan2(-bp.tx, -bp.tz),
+        ox: 0, oy: 0, oz: 0, bvx: 0, bvy: 0, bvz: 0, dizzy: 0, spinAng: 0, spinVel: 0, bumpCooldown: 0
+      });
+    }
+  }
+  spawnBuddies();
+
+  function getRankLetter() {
+    if (p.rankMeter >= 92) return 'S';
+    if (p.rankMeter >= 76) return 'A';
+    if (p.rankMeter >= 56) return 'B';
+    if (p.rankMeter >= 36) return 'C';
+    if (p.rankMeter >= 16) return 'D';
+    return 'F';
+  }
+
+  function resetRun(newSeed = null) {
+    for (const ch of mountain.chunks) onDisposeChunk(ch);
+    mountain = createInfiniteMountain(newSeed != null ? newSeed : Math.floor(Math.random() * 999999) + 1);
+    const sp = mountain.pointAt(55, 0, 0);
+    p.x = sp.x; p.y = sp.y; p.z = sp.z;
+    p.vx = sp.tx * 290; p.vy = 0; p.vz = sp.tz * 290;
+    p.yaw = Math.atan2(-sp.tx, -sp.tz); p.pitch = 0; p.roll = 0;
+    p.grounded = true; p.crouch = 0; p.airTime = 0;
+    p.boardFlip = 0; p.boardFlipVel = 0; p.boardSpin = 0; p.boardSpinVel = 0; p.flipPitch = 0; p.flipPitchVel = 0;
+    p.grinding = false; p.grindRail = null; p.lastGrindRail = null; p.grindCooldown = 0;
+    p.carving = false; p.carveCharge = 0;
+    p.boostMeter = 30; p.boostActive = 0;
+    p.rankMeter = 0; p.pizzas = 0; p.streak = 0; p.streakTimer = 0;
+    p.distance = 0; p.topSpeed = 0; p.s = 55;
+    p.zoneIdx = 0; p.zonesCleared = 1; p.biomeIdx = 0;
+    p.dead = false; p.deadTimer = 0; p.deathReason = '';
+    p.tumbleYaw = 0; p.tumblePitch = 0;
+    p.shake = 0; p.flash = 0;
+    p.closeCalls = 0; p.hurdlesCleared = 0; p.grinds = 0;
+    p.scrapeCooldown = 0; p.bumpCooldown = 0; p.jumpBuffer = 0;
+    spawnBuddies();
+    onGrindAudio(false, 0);
+    onZoneChange(1, BIOMES[0]);
+  }
+
+  function triggerWipeout(reason, launchVy = 260, backVel = -160) {
+    if (p.dead) return;
+    p.dead = true; p.deadTimer = 0; p.deathReason = reason;
+    p.grinding = false; p.grounded = false; p.carving = false;
+    p.shake = 0.85; p.flash = 1.0;
+    const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+    p.vx = p.vx * 0.25 + fx * backVel;
+    p.vz = p.vz * 0.25 + fz * backVel;
+    p.vy = launchVy;
+    onGrindAudio(false, 0);
+    onSound('wipeout');
+    onParticles(p.x, p.y + 16, p.z, 22, C.goldGlow, 220, 4.2, 0.65);
+    onParticles(p.x, p.y + 16, p.z, 16, C.crimson, 190, 3.8, 0.55);
+    onWipeout(reason);
+  }
+
+  function fireOverdrive(dur = 1.6, bonus = 240, label = 'ANIME OVERDRIVE!') {
+    p.boostActive = Math.max(p.boostActive, dur);
+    const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+    const cur = Math.hypot(p.vx, p.vz);
+    const cap = 880 + Math.min(140, p.zoneIdx * 18);
+    const add = Math.max(0, Math.min(bonus, cap - cur));
+    p.vx += fx * add; p.vz += fz * add;
+    p.rankMeter = clamp(p.rankMeter + 12, 0, 100);
+    p.flash = Math.max(p.flash, 0.45);
+    onSound('boost');
+    onCallout(label, 'air');
+    onParticles(p.x, p.y + 8, p.z, 14, C.cyan, 190, 3.8, 0.45);
+  }
+
+  function awardPizza(amount = 1, x = p.x, y = p.y + 16, z = p.z, silent = false) {
+    p.pizzas += amount;
+    p.streak += amount;
+    p.streakTimer = 3.2;
+    p.boostMeter = clamp(p.boostMeter + 5.5 * amount, 0, 100);
+    p.rankMeter = clamp(p.rankMeter + 3.2 * amount, 0, 100);
+    if (!silent) {
+      onSound('pizza', p.streak);
+      onParticles(x, y, z, 7, C.goldGlow, 125, 3.2, 0.35);
+    }
+  }
+
+  function trySnapRail(maxH = 56, maxVUp = 52, maxVDown = 28) {
+    const excl = p.grindCooldown > 0 ? p.lastGrindRail : null;
+    const hit = mountain.findNearestRail(p.x, p.y, p.z, p.s, maxH, maxVUp, maxVDown, excl);
+    if (!hit) return false;
+    p.grinding = true; p.grounded = false; p.carving = false;
+    p.grindRail = hit.rail; p.lastGrindRail = hit.rail;
+    p.grindSegIdx = hit.segIdx; p.grindT = hit.t;
+    p.grindSpd = clamp(Math.max(Math.hypot(p.vx, p.vz) + 115, 560), 560, 840);
+    p.x = hit.px; p.y = hit.py + 3.2; p.z = hit.pz;
+    p.boostMeter = clamp(p.boostMeter + 18, 0, 100);
+    p.rankMeter = clamp(p.rankMeter + 14, 0, 100);
+    p.grinds++;
+    onCallout('SKY-RAIL GRIND!', 'grind');
+    onSound('trick', 3);
+    onParticles(p.x, p.y, p.z, 10, C.goldGlow, 150, 3.4, 0.4);
+    return true;
+  }
+
+  function applyGuardrails(surf, dt, isAirborne) {
+    const maxU = surf.w - 13;
+    if (surf.u < -maxU && surf.wallL) {
+      const push = (-maxU - surf.u);
+      p.x += surf.rx * push; p.z += surf.rz * push;
+      const vn = p.vx * (-surf.rx) + p.vz * (-surf.rz);
+      if (vn > 0) { p.vx += surf.rx * vn * 1.12; p.vz += surf.rz * vn * 1.12; }
+      const spd = Math.hypot(p.vx, p.vz);
+      p.vx = lerp(p.vx, surf.tx * spd, Math.min(1, dt * (isAirborne ? 3 : 5)));
+      p.vz = lerp(p.vz, surf.tz * spd, Math.min(1, dt * (isAirborne ? 3 : 5)));
+    }
+    if (surf.u > maxU && surf.wallR) {
+      const push = (surf.u - maxU);
+      p.x -= surf.rx * push; p.z -= surf.rz * push;
+      const vn = p.vx * surf.rx + p.vz * surf.rz;
+      if (vn > 0) { p.vx -= surf.rx * vn * 1.12; p.vz -= surf.rz * vn * 1.12; }
+      const spd = Math.hypot(p.vx, p.vz);
+      p.vx = lerp(p.vx, surf.tx * spd, Math.min(1, dt * (isAirborne ? 3 : 5)));
+      p.vz = lerp(p.vz, surf.tz * spd, Math.min(1, dt * (isAirborne ? 3 : 5)));
+    }
+  }
+
+  function updateZone(sVal) {
+    const newZone = Math.floor(sVal / (mountain.SEG_LEN * mountain.SEGS_PER_CHUNK * mountain.CHUNKS_PER_BIOME));
+    if (newZone > p.zoneIdx) {
+      p.zoneIdx = newZone;
+      p.zonesCleared = newZone + 1;
+      p.biomeIdx = newZone % BIOMES.length;
+      const b = BIOMES[p.biomeIdx];
+      onSound('zone');
+      onZoneChange(p.zonesCleared, b);
+      onCallout('ENTERING ' + b.name + '!', 'air');
+    }
+  }
+
+  function step(dt, input, time = 0) {
+    if (p.shake > 0) p.shake = Math.max(0, p.shake - dt * 2.4);
+    if (p.flash > 0) p.flash = Math.max(0, p.flash - dt * 3.2);
+
+    // Tumble ragdoll animation after wipeout!
+    if (p.dead) {
+      p.deadTimer += dt;
+      p.vy -= 660 * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      p.tumbleYaw += 7.5 * dt;
+      p.tumblePitch += 9.2 * dt;
+      const surf = mountain.sampleTrack(p.x, p.z, p.y, p.s);
+      if (surf && surf.hasRoad && p.y <= surf.y + 3 && p.vy < 0) {
+        p.y = surf.y + 3;
+        p.vy = Math.abs(p.vy) > 90 ? -p.vy * 0.35 : 0;
+        p.vx *= 0.72; p.vz *= 0.72;
+      }
+      return;
+    }
+
+    if (p.grindCooldown > 0) p.grindCooldown -= dt;
+    if (p.jumpBuffer > 0) p.jumpBuffer = Math.max(0, p.jumpBuffer - dt);
+    if (p.scrapeCooldown > 0) p.scrapeCooldown -= dt;
+    if (p.bumpCooldown > 0) p.bumpCooldown -= dt;
+    if (p.boostActive > 0) p.boostActive = Math.max(0, p.boostActive - dt);
+    if (p.streakTimer > 0) { p.streakTimer -= dt; if (p.streakTimer <= 0) p.streak = 0; }
+    if (p.rankMeter > 0) p.rankMeter = Math.max(0, p.rankMeter - dt * 1.4);
+
+    p.boardFlip += p.boardFlipVel*dt; p.boardFlipVel *= Math.pow(0.06, dt);
+    if (Math.abs(p.boardFlipVel) < 0.4) p.boardFlip = lerp(p.boardFlip, 0, Math.min(1, dt*12));
+    p.boardSpin += p.boardSpinVel*dt; p.boardSpinVel *= Math.pow(0.06, dt);
+    if (Math.abs(p.boardSpinVel) < 0.4) p.boardSpin = lerp(p.boardSpin, 0, Math.min(1, dt*12));
+    p.flipPitch += p.flipPitchVel*dt; p.flipPitchVel *= Math.pow(0.08, dt);
+    if (p.grounded || p.grinding) p.flipPitch = lerp(p.flipPitch, 0, Math.min(1, dt*14));
+
+    const fW = !!input.W; // Aero Tuck!
+    const fS = !!input.S; // Brake / Check speed!
+    const fA = !!input.A;
+    const fD = !!input.D;
+    const fCarve = !!input.Shift;
+    const fGrind = !!input.Grind;
+    const pSpace = !!input.SpaceTap;
+    const pFlip = !!input.FlipTap;
+    const pBoost = !!input.BoostTap;
+
+    if (pBoost && p.boostMeter >= 25) {
+      p.boostMeter = Math.max(0, p.boostMeter - 35);
+      fireOverdrive(1.5, 260, 'ANIME OVERDRIVE!');
+    }
+
+    // Progressive infinite speed scaling as you survive deeper zones!
+    const depthBonus = Math.min(220, p.zoneIdx * 24);
+    const biome = BIOMES[p.biomeIdx];
+
+    // ---- GRINDING ----
+    if (p.grinding && p.grindRail) {
+      const pts = p.grindRail.pts;
+      const a = pts[p.grindSegIdx], b = pts[p.grindSegIdx + 1];
+      const dx=b[0]-a[0], dy=b[1]-a[1], dz=b[2]-a[2], segLen=Math.hypot(dx,dy,dz)||1;
+      const tx=dx/segLen, ty=dy/segLen, tz=dz/segLen;
+      p.grindSpd = clamp(p.grindSpd + 135*dt, 560, 860);
+      p.grindT += (p.grindSpd * dt) / segLen;
+      let off = false;
+      if (p.grindT > 1) { if (p.grindSegIdx < pts.length - 2) { p.grindSegIdx++; p.grindT -= 1; } else off = true; }
+      const ca=pts[p.grindSegIdx], cb=pts[p.grindSegIdx+1], ct=clamp(p.grindT, 0, 1);
+      p.x=lerp(ca[0],cb[0],ct); p.y=lerp(ca[1],cb[1],ct)+3.2; p.z=lerp(ca[2],cb[2],ct);
+      p.vx=tx*p.grindSpd; p.vy=ty*p.grindSpd; p.vz=tz*p.grindSpd;
+      p.yaw = Math.atan2(-tx, -tz); p.pitch = 0; p.roll = 0; p.crouch = 0.25;
+      p.boostMeter = clamp(p.boostMeter + 24*dt, 0, 100);
+      p.rankMeter = clamp(p.rankMeter + 12*dt, 0, 100);
+      const gs = mountain.sampleTrack(p.x, p.z, p.y, p.s);
+      if (gs && gs.s > p.s) p.s = gs.s;
+      onGrindAudio(true, p.grindSpd);
+      if (Math.random() < 0.72) onParticles(p.x, p.y - 2, p.z, 1, C.goldGlow, 120, 3.0, 0.26);
+      if (pSpace || off) {
+        p.grinding = false; p.grounded = false; p.grindRail = null; p.grindCooldown = 0.25; onGrindAudio(false, 0);
+        p.vy = pSpace ? 320 : 140;
+        if (pSpace) onSound('ollie', 0);
+      }
+    } else if (p.grounded) {
+      // ---- GROUNDED DOWNHILL CARVING PHYSICS (SNOWBOARD / MTB FLOW!) ----
+      const surf = mountain.sampleTrack(p.x, p.z, p.y, p.s);
+      if (!surf || !surf.hasRoad) {
+        p.grounded = false;
+      } else {
+        p.y = surf.y;
+        if (surf.s > p.s) p.s = surf.s;
+
+        const hSpd = Math.hypot(p.vx, p.vz);
+        // Hard Carve Power-Slide (Shift + A/D): tighter line + spray + charges Overdrive!
+        if (fCarve && hSpd > 240 && (fA || fD)) {
+          if (!p.carving) { p.carving = true; p.carveDir = fA ? 1 : -1; p.carveCharge = 0; }
+          p.carveCharge = Math.min(1.5, p.carveCharge + dt);
+          p.boostMeter = clamp(p.boostMeter + 20*dt, 0, 100);
+          p.rankMeter = clamp(p.rankMeter + 7*dt, 0, 100);
+          if (Math.random() < 0.75) {
+            onParticles(p.x, p.y + 3, p.z, 1, p.carveCharge > 0.8 ? C.goldGlow : biome.particleCol, 110, 3.4, 0.30);
+          }
+        } else {
+          if (p.carving && p.carveCharge > 0.5) {
+            fireOverdrive(0.75, 165, 'CARVE SLINGSHOT!');
+          }
+          p.carving = false; p.carveCharge = 0;
+        }
+
+        const steerRate = p.carving ? 2.85 : lerp(2.75, 2.05, clamp(hSpd / 880, 0, 1));
+        if (fA) p.yaw += steerRate * dt;
+        if (fD) p.yaw -= steerRate * dt;
+
+        // Prevent accidentally steering fully uphill (keep downhill flow natural!)
+        const trackYaw = Math.atan2(-surf.tx, -surf.tz);
+        let yDiff = p.yaw - trackYaw;
+        while (yDiff > Math.PI) yDiff -= Math.PI * 2;
+        while (yDiff < -Math.PI) yDiff += Math.PI * 2;
+        if (Math.abs(yDiff) > 1.28) p.yaw = trackYaw + Math.sign(yDiff) * 1.28;
+
+        const nfx = -Math.sin(p.yaw), nfz = -Math.cos(p.yaw);
+        const fwdDot = p.vx * nfx + p.vz * nfz;
+        const sideX = p.vx - nfx * fwdDot, sideZ = p.vz - nfz * fwdDot;
+        // Biome surface grip (Glacier Ice slides more smoothly!)
+        const grip = p.carving ? (biome.grip * 0.42) : biome.grip;
+        p.vx -= sideX * Math.min(1, grip * dt);
+        p.vz -= sideZ * Math.min(1, grip * dt);
+
+        // Relentless Downhill Gravity + Aero Tuck (W) + Speed Check Brake (S)!
+        const tuckBonus = fW ? 145 : 0;
+        const baseCruise = 435 + depthBonus * 0.55;
+        const maxSpd = baseCruise + tuckBonus + (p.boostActive > 0 ? 225 : 0) + (p.rankMeter >= 76 ? 35 : 0);
+        const slopeAccel = (fW || p.boostActive > 0) ? 560 : (fwdDot < baseCruise ? 420 : 120);
+        if (!fS && fwdDot < maxSpd) {
+          p.vx += nfx * slopeAccel * dt;
+          p.vz += nfz * slopeAccel * dt;
+        }
+        // Natural downhill gravity vector pulls you down the slope!
+        p.vx += surf.nx * surf.ny * 640 * dt;
+        p.vz += surf.nz * surf.ny * 640 * dt;
+
+        if (fS) {
+          p.vx *= Math.pow(0.22, dt);
+          p.vz *= Math.pow(0.22, dt);
+          if (Math.random() < 0.6 && hSpd > 140) onParticles(p.x, p.y + 3, p.z, 1, biome.particleCol, 90, 3.0, 0.28);
+        }
+        // Aerodynamic drag: keeps downhill speed fast, readable, and controllable!
+        const curH = Math.hypot(p.vx, p.vz);
+        const drag = curH > maxSpd ? Math.pow(0.24, dt) : Math.pow(0.78, dt);
+        p.vx *= drag; p.vz *= drag;
+
+        // Only guarded edges deflect — open cliff edges let you fall off!
+        applyGuardrails(surf, dt, false);
+
+        // Boost Pads on current & adjacent chunks
+        for (const ch of mountain.chunks) {
+          if (ch.sEnd < p.s - 200 || ch.sStart > p.s + 300) continue;
+          for (const bp of ch.boostPads) {
+            if (Math.hypot(p.x - bp.x, p.z - bp.z) < 62 && Math.abs(p.y - bp.y) < 36) {
+              const cur = Math.hypot(p.vx, p.vz);
+              const tgt = Math.min(920, Math.max(cur, bp.boostSpd * 0.88 + depthBonus * 0.35));
+              p.vx = lerp(p.vx, bp.tx * tgt, Math.min(1, dt * 12));
+              p.vz = lerp(p.vz, bp.tz * tgt, Math.min(1, dt * 12));
+              if (p.boostActive < 0.25) { p.boostActive = 0.6; onSound('boost'); onParticles(p.x, p.y+6, p.z, 8, C.cyan, 165, 3.5, 0.35); }
+            }
+          }
+        }
+
+        // Launch Kicker auto-pop!
+        let launched = false;
+        if (surf.kickerHit && surf.kickerHit.kt > 0.80 && Math.hypot(p.vx, p.vz) > 200) {
+          p.grounded = false; p.carving = false; p.airTime = 0; launched = true;
+          p.vy = surf.kickerHit.kr.vyBoost;
+          // Slight forward launch carry so chasm jumps always clear cleanly at riding speed!
+          const curH = Math.hypot(p.vx, p.vz);
+          if (curH < 560) { const boost = 560 / (curH || 1); p.vx *= boost; p.vz *= boost; }
+          p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+          onSound('ollie', 1); onCallout('MEGA LAUNCH!', 'air');
+        }
+
+        if (!launched) {
+          const prevY = p.y;
+          p.x += p.vx * dt; p.z += p.vz * dt;
+          const nextSurf = mountain.sampleTrack(p.x, p.z, p.y + 24, p.s);
+          if (nextSurf && nextSurf.hasRoad) {
+            applyGuardrails(nextSurf, dt, false);
+            p.vy = (nextSurf.y - prevY) / (dt || 0.016);
+            p.y = nextSurf.y;
+          } else {
+            p.grounded = false;
+          }
+        }
+
+        // Carving board tilt + Aero Tuck crouch!
+        p.crouch = lerp(p.crouch, fW ? 0.85 : (p.carving ? 0.55 : 0.08), Math.min(1, dt * 10));
+        p.pitch = lerp(p.pitch, clamp(Math.atan2(p.vy, Math.max(120, Math.hypot(p.vx, p.vz))), -0.65, 0.65), Math.min(1, dt*10));
+        p.roll = lerp(p.roll, (fA ? -0.34 : 0) + (fD ? 0.34 : 0) + (p.carving ? -p.carveDir * 0.22 : 0), Math.min(1, dt*11));
+
+        // Carving powder/dirt spray
+        if ((fA || fD) && hSpd > 260 && Math.random() < 0.38) {
+          onParticles(p.x, p.y + 2, p.z, 1, biome.particleCol, 70, 2.6, 0.26);
+        }
+
+        if (!launched && (pSpace || p.jumpBuffer > 0)) {
+          p.grounded = false; p.carving = false; p.airTime = 0; p.jumpBuffer = 0;
+          p.vy = Math.max(p.vy * 0.35, 0) + 285; p.crouch = 1.0;
+          onSound('ollie', 0);
+        }
+        if (fGrind) trySnapRail(58, 44, 24);
+      }
+    } else {
+      // ---- AIRBORNE ----
+      p.airTime += dt; p.crouch = Math.max(0, p.crouch - dt * 4);
+      if (pSpace) p.jumpBuffer = 0.18;
+      p.vy -= 820 * dt;
+      // Responsive racing/snowboarding air steering!
+      const airTurn = ((fA ? 1 : 0) - (fD ? 1 : 0)) * 1.45 * dt;
+      if (airTurn !== 0) {
+        p.yaw += airTurn;
+        const ca = Math.cos(-airTurn), sa = Math.sin(-airTurn);
+        const nvx = p.vx * ca - p.vz * sa, nvz = p.vx * sa + p.vz * ca;
+        p.vx = nvx; p.vz = nvz;
+      }
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      if (pFlip && p.airTime > 0.04) {
+        p.boardFlipVel = 17; p.boostMeter = clamp(p.boostMeter + 18, 0, 100); p.rankMeter = clamp(p.rankMeter + 14, 0, 100);
+        onSound('trick', 3); onCallout('KICKFLIP! +TURBO', 'air');
+      }
+      if (p.vy <= 210 || fGrind) trySnapRail(64, 52, 28);
+
+      if (!p.grinding) {
+        const surf = mountain.sampleTrack(p.x, p.z, p.y + 18, p.s);
+        if (surf) {
+          if (surf.s > p.s) p.s = surf.s;
+          if (surf.hasRoad) {
+            applyGuardrails(surf, dt, true);
+            if (p.y <= surf.y + 8 && p.vy <= 60) {
+              const imp = Math.abs(p.vy);
+              const vn = p.vx*surf.nx + p.vy*surf.ny + p.vz*surf.nz;
+              if (vn < 0) { p.vx -= vn*surf.nx; p.vy -= vn*surf.ny; p.vz -= vn*surf.nz; }
+              p.y = surf.y;
+              if (Math.hypot(p.vx, p.vz) > 120) p.yaw = Math.atan2(-p.vx, -p.vz);
+              if (p.jumpBuffer > 0) {
+                p.jumpBuffer = 0; p.grounded = false; p.airTime = 0;
+                p.vy = 295; p.y += 10; p.crouch = 0.85;
+                onSound('ollie', 0);
+              } else {
+                p.grounded = true; p.crouch = 0.72;
+                onSound('land', imp);
+                if (p.airTime > 0.75) {
+                  p.boostMeter = clamp(p.boostMeter + 20, 0, 100);
+                  p.rankMeter = clamp(p.rankMeter + 10, 0, 100);
+                  onCallout('BIG AIR LANDING!', 'air');
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // ---- PROGRESS, DISTANCE & INFINITE STREAMING HORIZON ----
+    const curSpd = Math.hypot(p.vx, p.vz);
+    if (curSpd > p.topSpeed) p.topSpeed = curSpd;
+    p.distance = Math.max(p.distance, Math.floor((p.s - 55) / 10));
+    updateZone(p.s);
+    mountain.ensureHorizon(p.s, onDisposeChunk);
+
+    // ---- CHECK CHASM / CLIFF FALL ("BEFORE YOU FALL") ----
+    const refPt = mountain.pointAt(p.s, 0, 0);
+    if (p.y < refPt.y - 165) {
+      triggerWipeout(refPt.isGap ? 'PLUNGED INTO CHASM!' : 'FELL OFF THE MOUNTAIN!', 40, 0);
+      return;
+    }
+
+    // ---- COLLECT PIZZAS & CHECK OBSTACLES ON NEARBY CHUNKS ----
+    const magR = p.rankMeter >= 76 ? 48 : 35;
+    for (let ci = 0; ci < mountain.chunks.length; ci++) {
+      const ch = mountain.chunks[ci];
+      if (ch.sEnd < p.s - 200 || ch.sStart > p.s + 360) continue;
+
+      // Pizzas!
+      for (const pz of ch.pizzas) {
+        if (pz.got) continue;
+        if (Math.hypot(p.x - pz.x, p.z - pz.z) < magR && Math.abs((p.y + 16) - pz.y) < 42) {
+          pz.got = true;
+          awardPizza(1, pz.x, pz.y, pz.z);
+        }
+      }
+
+      // Obstacles (Solids & Jumpable Hurdles!)
+      if (!p.grinding) {
+        const spdNow = Math.hypot(p.vx, p.vz) || 1;
+        const vdx = p.vx / spdNow, vdz = p.vz / spdNow;
+        for (const obs of ch.obstacles) {
+          if (obs.type === 'solid') {
+            const dx = obs.x - p.x, dz = obs.z - p.z;
+            const d = Math.hypot(dx, dz);
+            const clearTop = p.y >= obs.y + obs.h - 6;
+            if (!clearTop && d < obs.r + 10) {
+              const impactDot = (dx * vdx + dz * vdz) / (d || 1);
+              if (impactDot < 0.42 && p.scrapeCooldown <= 0) {
+                // Fair glancing shoulder graze — bounce off with sparks instead of unfair death!
+                const nx = -dx / (d || 1), nz = -dz / (d || 1);
+                p.x = obs.x + nx * (obs.r + 13); p.z = obs.z + nz * (obs.r + 13);
+                p.vx = p.vx * 0.72 + nx * 190; p.vz = p.vz * 0.72 + nz * 190;
+                p.shake = 0.42; p.scrapeCooldown = 0.35;
+                onSound('scrape'); onCallout('GLANCING SCRAPE!', 'warn');
+                onParticles(p.x, p.y + 14, p.z, 10, C.goldGlow, 150, 3.2, 0.35);
+              } else if (impactDot >= 0.42) {
+                triggerWipeout('SMASHED INTO ' + obs.label + '!');
+                return;
+              }
+            } else if (!obs.nearMissed && d < obs.r + 36 && spdNow > 280) {
+              // Thrilling downhill Close-Call bonus!
+              const behind = (dx * vdx + dz * vdz) < 0;
+              if (behind) {
+                obs.nearMissed = true;
+                p.closeCalls++;
+                p.boostMeter = clamp(p.boostMeter + 12, 0, 100);
+                p.rankMeter = clamp(p.rankMeter + 10, 0, 100);
+                onSound('close');
+                onCallout('CLOSE CALL! +TURBO', 'close');
+              }
+            }
+          } else if (obs.type === 'hurdle') {
+            const surfNow = mountain.sampleTrack(p.x, p.z, p.y, p.s);
+            if (surfNow && Math.abs(surfNow.s - obs.s) < 16 && surfNow.u >= obs.u0 - 4 && surfNow.u <= obs.u1 + 4) {
+              const heightAboveRoad = p.y - surfNow.y;
+              if (heightAboveRoad >= obs.h - 11 || (!p.grounded && p.vy > 60 && heightAboveRoad >= 7)) {
+                if (!obs.cleared) {
+                  obs.cleared = true;
+                  p.hurdlesCleared++;
+                  awardPizza(1, p.x, p.y + 20, p.z, true);
+                  onSound('trick', 5);
+                  onCallout(obs.label + ' CLEAR! +1 PIZZA', 'pizza');
+                }
+              } else if (p.grounded || heightAboveRoad < obs.h - 11) {
+                triggerWipeout('TRIPPED ON ' + obs.label + '!');
+                return;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // ---- FRIENDLY AMBIENT DOWNHILL SKATERS (COMEDIC BUMPER BONKS!) ----
+    for (const b of buddies) {
+      if (b.bumpCooldown > 0) b.bumpCooldown -= dt;
+      if (b.dizzy > 0) b.dizzy = Math.max(0, b.dizzy - dt);
+      b.laneTimer -= dt;
+      if (b.laneTimer <= 0) {
+        b.laneTimer = 1.6 + Math.random() * 2.2;
+        const pt = mountain.pointAt(b.s, 0, 0);
+        b.targetU = (Math.random() * 2 - 1) * (pt.w * 0.55);
+      }
+      b.u = lerp(b.u, b.targetU, Math.min(1, dt * 2.0));
+      b.s += (b.dizzy > 0 ? b.spd * 0.45 : b.spd) * dt;
+      // Recycle buddy far ahead if player passes them
+      if (b.s < p.s - 350) {
+        b.s = p.s + 1400 + Math.random() * 900;
+        b.dizzy = 0; b.ox = 0; b.oy = 0; b.oz = 0;
+        b.outfit = SKATER_OUTFITS[Math.floor(Math.random() * SKATER_OUTFITS.length)];
+      }
+      const bp = mountain.pointAt(b.s, b.u, 0);
+      b.bvy -= 560 * dt;
+      b.ox += b.bvx * dt; b.oy += b.bvy * dt; b.oz += b.bvz * dt;
+      if (b.oy <= 0) { b.oy = 0; b.bvy = b.bvy < -90 ? -b.bvy * 0.4 : 0; }
+      b.bvx *= Math.pow(0.18, dt); b.bvz *= Math.pow(0.18, dt);
+      b.ox *= Math.pow(0.35, dt); b.oz *= Math.pow(0.35, dt);
+      b.spinAng += b.spinVel * dt; b.spinVel *= Math.pow(0.10, dt);
+      b.x = bp.x + b.ox; b.y = bp.y + b.oy; b.z = bp.z + b.oz;
+      b.yaw = Math.atan2(-bp.tx, -bp.tz);
+
+      if (p.bumpCooldown <= 0 && b.bumpCooldown <= 0) {
+        const dx = p.x - b.x, dz = p.z - b.z, dist = Math.hypot(dx, dz);
+        if (dist < 28 && Math.abs(p.y - b.y) < 32) {
+          const nx = dist > 0.1 ? dx / dist : 1, nz = dist > 0.1 ? dz / dist : 0;
+          b.bvx = -nx * 360; b.bvz = -nz * 360; b.bvy = 240;
+          b.spinVel = (Math.random() < 0.5 ? 1 : -1) * 16; b.dizzy = 1.2; b.bumpCooldown = 0.7;
+          p.bumpCooldown = 0.5; p.shake = 0.25;
+          awardPizza(2, b.x, b.y + 18, b.z, true);
+          onSound('boop', p.pizzas);
+          onCallout('PENGUIN BONK! +2 PIZZAS', 'bonk');
+          onParticles((p.x+b.x)*0.5, p.y+16, (p.z+b.z)*0.5, 14, C.sakura, 180, 3.6, 0.45);
+        }
+      }
+    }
+  }
+
+  return {
+    get mountain() { return mountain; },
+    p, buddies, step, resetRun, getRankLetter
+  };
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { createInfiniteMountain, createDownhillSimulation, BIOMES };
+  return;
+}
+
+// ============================================================================
+// 6. BROWSER RUNTIME, ANIME EFFECTS & CRISP MANGA HUD
+// ============================================================================
+function startGame() {
+  const canvas = document.getElementById('c');
+  const renderer = createAnimeRenderer(canvas);
+  const dynBatch = new MeshBatch(18000);
+  const particles = [];
+
+  const BEST_KEY = 'penguin_drop_anime_best_pizzas_v1';
+  let bestPizzas = 0;
+  try { bestPizzas = parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0; } catch (_) {}
+
+  const elPizzas = document.getElementById('val-pizzas');
+  const elStreak = document.getElementById('val-streak');
+  const elDist = document.getElementById('val-dist');
+  const elBest = document.getElementById('val-best');
+  const elZone = document.getElementById('val-zone');
+  const elZoneBanner = document.getElementById('zone-banner');
+  const elZoneTag = document.getElementById('zone-tag');
+  const elZoneName = document.getElementById('zone-name');
+  const elZoneJp = document.getElementById('zone-jp');
+  const elCallouts = document.getElementById('callout-stack');
+  const elSpeed = document.getElementById('val-speed');
+  const elBoostFill = document.getElementById('boost-fill');
+  const elBoostLabel = document.getElementById('boost-label');
+  const elRankLetter = document.getElementById('rank-letter');
+  const elWipeFlash = document.getElementById('wipeout-flash');
+  const elWipeReason = document.getElementById('wipeout-reason');
+  const elSummary = document.getElementById('summary-overlay');
+
+  elBest.textContent = String(bestPizzas);
+
+  function pushCallout(text, cls = 'pizza') {
+    const d = document.createElement('div'); d.className = 'callout ' + cls; d.textContent = text;
+    elCallouts.appendChild(d);
+    while (elCallouts.children.length > 3) elCallouts.removeChild(elCallouts.firstChild);
+    setTimeout(() => { if (d.parentNode) d.parentNode.removeChild(d); }, 1750);
+  }
+  function spawnParticles(x, y, z, count, col, spd = 120, size = 3.2, life = 0.42) {
+    for (let i = 0; i < count; i++) {
+      if (particles.length > 320) break;
+      const a = Math.random()*Math.PI*2, s = (0.3+Math.random()*0.7)*spd;
+      particles.push({ x,y,z, vx:Math.cos(a)*s, vy:35+Math.random()*spd*0.8, vz:Math.sin(a)*s, life, maxLife:life, col, size, floaty: false });
+    }
+  }
+  function updateZoneUI(zoneNum, biome) {
+    const pad = String(zoneNum).padStart(2, '0');
+    elZone.textContent = pad;
+    elZoneTag.textContent = 'ZONE ' + pad;
+    elZoneName.textContent = biome.name;
+    elZoneJp.textContent = biome.jp;
+    elZoneBanner.classList.remove('flash');
+    void elZoneBanner.offsetWidth;
+    elZoneBanner.classList.add('flash');
+  }
+
+  let summaryShown = false;
+  const sim = createDownhillSimulation(42069, {
+    onCallout: pushCallout,
+    onParticles: spawnParticles,
+    onSound: (id, v) => AudioSys.play(id, v),
+    onGrindAudio: (on, spd) => AudioSys.setGrind(on, spd),
+    onZoneChange: updateZoneUI,
+    onDisposeChunk: (ch) => renderer.disposeChunk(ch),
+    onWipeout: (reason) => {
+      elWipeReason.textContent = reason;
+      elWipeFlash.classList.add('show');
+    }
+  });
+  const p = sim.p;
+
+  // Smoothly interpolated anime sky colors across biome transitions!
+  const b0 = BIOMES[0];
+  const skyState = {
+    top: [...b0.skyTop], mid: [...b0.skyMid], hor: [...b0.skyHor],
+    cTop: [...b0.cloudTop], cBot: [...b0.cloudBot], sun: [...b0.sunCol],
+    fog: [...b0.fogCol], stars: b0.starAmt, aurora: b0.auroraAmt
+  };
+
+  const cam = { yaw: p.yaw, pitch: 0.28, dist: 155, orbitManual: false, idleTimer: 0, x: p.x + Math.sin(p.yaw)*155, y: p.y + 74, z: p.z + Math.cos(p.yaw)*155 };
+  const keys = new Set(), justPressed = new Set();
+  let dragging = false, lastMX = 0, lastMY = 0;
+
+  function swapOutfit() {
+    p.outfitIdx = (p.outfitIdx + 1) % SKATER_OUTFITS.length;
+    spawnParticles(p.x, p.y + 16, p.z, 10, SKATER_OUTFITS[p.outfitIdx].hatCol, 130, 3.4, 0.4);
+  }
+  function restart() {
+    sim.resetRun();
+    summaryShown = false;
+    elWipeFlash.classList.remove('show');
+    elSummary.classList.remove('show');
+    particles.length = 0;
+    cam.yaw = p.yaw; cam.orbitManual = false;
+    cam.x = p.x + Math.sin(p.yaw)*155; cam.y = p.y + 74; cam.z = p.z + Math.cos(p.yaw)*155;
+  }
+
+  window.addEventListener('keydown', (e) => {
+    AudioSys.unlock();
+    const code = e.code;
+    if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(code)) e.preventDefault();
+    if (p.dead && p.deadTimer > 0.65 && (code === 'Space' || code === 'Enter' || code === 'KeyR')) {
+      restart(); return;
+    }
+    if (!keys.has(code)) justPressed.add(code);
+    keys.add(code);
+    if (code === 'KeyR') restart();
+    if (code === 'KeyH') document.getElementById('controls-panel').classList.toggle('hidden');
+    if (code === 'KeyM') toggleSfx();
+    if (code === 'KeyB') toggleBeat();
+    if (code === 'KeyO') swapOutfit();
+  });
+  window.addEventListener('keyup', (e) => keys.delete(e.code));
+  window.addEventListener('blur', () => keys.clear());
+  canvas.addEventListener('mousedown', (e) => { AudioSys.unlock(); dragging = true; lastMX = e.clientX; lastMY = e.clientY; });
+  window.addEventListener('mouseup', () => { dragging = false; });
+  window.addEventListener('mousemove', (e) => {
+    if (!dragging) return;
+    cam.yaw -= (e.clientX - lastMX)*0.006; cam.pitch = clamp(cam.pitch + (e.clientY - lastMY)*0.005, 0.08, 1.15);
+    lastMX = e.clientX; lastMY = e.clientY; cam.orbitManual = true; cam.idleTimer = 2.0;
+  });
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); cam.dist = clamp(cam.dist + e.deltaY*0.14, 95, 340); }, { passive: false });
+
+  function toggleSfx() { AudioSys.setMuted(!AudioSys.isMuted()); const b = document.getElementById('btn-sfx'); b.textContent = AudioSys.isMuted() ? 'SFX OFF' : 'SFX ON'; b.classList.toggle('active', !AudioSys.isMuted()); }
+  function toggleBeat() { AudioSys.unlock(); AudioSys.setBeat(!AudioSys.isBeat()); const b = document.getElementById('btn-beat'); b.textContent = AudioSys.isBeat() ? 'BEAT ON' : 'BEAT OFF'; b.classList.toggle('active', AudioSys.isBeat()); }
+  document.getElementById('btn-sfx').addEventListener('click', toggleSfx);
+  document.getElementById('btn-beat').addEventListener('click', toggleBeat);
+  document.getElementById('btn-outfit').addEventListener('click', swapOutfit);
+  document.getElementById('btn-help').addEventListener('click', () => document.getElementById('controls-panel').classList.toggle('hidden'));
+  document.getElementById('btn-restart').addEventListener('click', restart);
+
+  let lastT = performance.now();
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const rawDt = Math.min((now - lastT) / 1000, 0.05); lastT = now;
+    const time = now * 0.001;
+
+    // Slow-mo anime dramatic wipeout for 0.65s before showing Run Summary!
+    const simDt = p.dead ? rawDt * 0.45 : rawDt;
+    const sub = 3;
+    for (let s = 0; s < sub; s++) {
+      sim.step(simDt / sub, {
+        W: keys.has('KeyW') || keys.has('ArrowUp'),
+        S: keys.has('KeyS') || keys.has('ArrowDown'),
+        A: keys.has('KeyA') || keys.has('ArrowLeft'),
+        D: keys.has('KeyD') || keys.has('ArrowRight'),
+        Shift: keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('KeyK'),
+        Grind: keys.has('KeyG'),
+        SpaceTap: justPressed.has('Space'),
+        FlipTap: justPressed.has('KeyJ'),
+        BoostTap: justPressed.has('KeyE') || justPressed.has('KeyF'),
+      }, time);
+      justPressed.clear();
+    }
+
+    // Upload any newly streamed mountain chunks to WebGL2 VBOs
+    const chunks = sim.mountain.chunks;
+    for (let i = 0; i < chunks.length; i++) renderer.uploadChunk(chunks[i]);
+
+    // Smoothly blend anime sky & fog to active biome!
+    const tgtBiome = BIOMES[p.biomeIdx];
+    const bLerp = Math.min(1, rawDt * 1.4);
+    skyState.top  = lerp3(skyState.top,  tgtBiome.skyTop, bLerp);
+    skyState.mid  = lerp3(skyState.mid,  tgtBiome.skyMid, bLerp);
+    skyState.hor  = lerp3(skyState.hor,  tgtBiome.skyHor, bLerp);
+    skyState.cTop = lerp3(skyState.cTop, tgtBiome.cloudTop, bLerp);
+    skyState.cBot = lerp3(skyState.cBot, tgtBiome.cloudBot, bLerp);
+    skyState.sun  = lerp3(skyState.sun,  tgtBiome.sunCol, bLerp);
+    skyState.fog  = lerp3(skyState.fog,  tgtBiome.fogCol, bLerp);
+    skyState.stars = lerp(skyState.stars, tgtBiome.starAmt, bLerp);
+    skyState.aurora = lerp(skyState.aurora, tgtBiome.auroraAmt, bLerp);
+
+    // Ambient anime atmosphere particles (falling snow / floating sakura petals / neon embers!)
+    if (!p.dead && Math.random() < 0.65 && particles.length < 280) {
+      const ahead = sim.mountain.pointAt(p.s + 260 + Math.random() * 480, (Math.random() - 0.5) * 320, 60 + Math.random() * 140);
+      particles.push({
+        x: ahead.x, y: ahead.y, z: ahead.z,
+        vx: (Math.random() - 0.5) * 40, vy: -32 - Math.random() * 28, vz: (Math.random() - 0.5) * 40,
+        life: 1.6, maxLife: 1.6, col: tgtBiome.ambientCol, size: p.biomeIdx === 1 ? 3.8 : 2.5, floaty: true
+      });
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i]; pt.life -= rawDt;
+      if (pt.life <= 0) { particles.splice(i, 1); continue; }
+      if (!pt.floaty) pt.vy -= 420 * rawDt;
+      pt.x += pt.vx * rawDt; pt.y += pt.vy * rawDt; pt.z += pt.vz * rawDt;
+    }
+
+    // Dynamic Downhill Camera (looks smoothly down the slope so upcoming obstacles & gaps are super readable!)
+    const spd = Math.hypot(p.vx, p.vz);
+    if (cam.orbitManual && !dragging && spd > 80) { cam.idleTimer -= rawDt; if (cam.idleTimer <= 0) cam.orbitManual = false; }
+    if (!cam.orbitManual) {
+      const lookAheadPt = sim.mountain.pointAt(p.s + 260, 0, 0);
+      const trackYaw = Math.atan2(-lookAheadPt.tx, -lookAheadPt.tz);
+      const velYaw = spd > 120 ? Math.atan2(-p.vx, -p.vz) : p.yaw;
+      // Blend velocity direction with mountain slope heading so downhill sightlines stay rock-steady!
+      let targetYaw = p.dead ? cam.yaw + rawDt * 1.1 : trackYaw;
+      if (!p.dead) {
+        let vd = velYaw - trackYaw;
+        while (vd > Math.PI) vd -= Math.PI * 2; while (vd < -Math.PI) vd += Math.PI * 2;
+        targetYaw = trackYaw + vd * 0.42;
+      }
+      let diff = targetYaw - cam.yaw;
+      while (diff > Math.PI) diff -= Math.PI * 2; while (diff < -Math.PI) diff += Math.PI * 2;
+      cam.yaw += diff * Math.min(1, rawDt * 5.0);
+      cam.pitch = lerp(cam.pitch, 0.31 + clamp(spd / 2200, 0, 0.08), Math.min(1, rawDt * 3.0));
+    }
+
+    const bx = Math.sin(cam.yaw)*Math.cos(cam.pitch), by = Math.sin(cam.pitch), bz = Math.cos(cam.yaw)*Math.cos(cam.pitch);
+    const dDist = cam.dist + clamp(spd * 0.06, 0, 48) + (p.boostActive > 0 ? 16 : 0);
+    cam.x = lerp(cam.x, p.x + bx*dDist, Math.min(1, rawDt*11));
+    cam.y = lerp(cam.y, p.y + 56 + by*dDist, Math.min(1, rawDt*11));
+    cam.z = lerp(cam.z, p.z + bz*dDist, Math.min(1, rawDt*11));
+    const shX = p.shake > 0 ? (Math.random()-0.5)*16*p.shake : 0;
+    const shY = p.shake > 0 ? (Math.random()-0.5)*16*p.shake : 0;
+    const camPos = [cam.x + shX, cam.y + shY, cam.z];
+
+    // Look down the steep mountain slope ahead of the penguin so drops, obstacles & gaps read clearly!
+    const aheadLook = sim.mountain.pointAt(p.s + 220, 0, 0);
+    const lx = lerp(p.x, aheadLook.x, 0.36);
+    const ly = lerp(p.y + 16, aheadLook.y + 12, 0.42);
+    const lz = lerp(p.z, aheadLook.z, 0.36);
+
+    const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
+    const fov = (60 + clamp(spd * 0.020, 0, 15) + (p.boostActive > 0 ? 7 : 0)) * Math.PI / 180;
+    const mvp = mat4Mul(mat4Persp(fov, aspect, 4, 24000), mat4LookAt(camPos[0],camPos[1],camPos[2], lx, ly, lz, 0,1,0));
+    const mvpSky = mat4Mul(mat4Persp(fov, aspect, 4, 24000), mat4LookAt(0,0,0, -bx,-by,-bz, 0,1,0));
+
+    // ---- DYNAMIC ACTORS, PIZZAS & GIANT SKY PIZZA LANDMARK ----
+    dynBatch.clear();
+
+    // Subtle 0.26 rad base wing animation (matched to original penguin demo!)
+    let flapL = 0, flapR = 0;
+    if (p.dead) { const f = Math.sin(time * 18) * 0.34; flapL = 0.30 + f; flapR = 0.30 - f; }
+    else if (!p.grounded && !p.grinding) { const lift = clamp(p.vy / 620, -0.12, 0.36); const f = Math.sin(time * 8) * 0.08; flapL = 0.14 + lift + f; flapR = 0.14 + lift + f; }
+    else if (p.grinding) { flapL = 0.26; flapR = 0.26; }
+    else if (spd > 25) { const amp = clamp(spd / 950, 0.03, 0.11); const sw = Math.sin(time * 5.0) * amp; flapL = 0.04 + sw; flapR = 0.04 - sw * 0.65; }
+
+    drawSkaterPenguin(
+      dynBatch, p.x, p.y, p.z,
+      p.yaw + (p.dead ? p.tumbleYaw : 0),
+      p.pitch + p.flipPitch + (p.dead ? p.tumblePitch : 0),
+      p.roll, p.boardFlip, p.boardSpin, p.crouch, flapL, flapR,
+      SKATER_OUTFITS[p.outfitIdx], 1.06, time * (6 + spd * 0.015)
+    );
+
+    // Friendly downhill penguins carving ahead on the mountain
+    for (const b of sim.buddies) {
+      if (Math.abs(b.s - p.s) > 3600) continue;
+      const f = b.dizzy > 0 ? 0.22 + Math.sin(time*12+b.id)*0.20 : 0.04 + Math.sin(time*4.8+b.id)*0.09;
+      drawSkaterPenguin(dynBatch, b.x, b.y, b.z, b.yaw + b.spinAng, b.dizzy > 0 ? Math.sin(time*14)*0.25 : 0, 0, 0,0,0, f, f, b.outfit, 1.0, time * 8 + b.id);
+    }
+
+    // Giant Flat Hovering Pizza Slice Landmark floating majestically down the valley horizon!
+    const horizonPt = sim.mountain.pointAt(p.s + 2400, 260, 420);
+    drawGiantHoverPizzaSlice(dynBatch, horizonPt.x, horizonPt.y, horizonPt.z, time);
+
+    // Collectible Spinning Pizza Slices along visible chunks!
+    for (let ci = 0; ci < chunks.length; ci++) {
+      const ch = chunks[ci];
+      if (ch.sEnd < p.s - 250 || ch.sStart > p.s + 4200) continue;
+      for (const pz of ch.pizzas) {
+        if (pz.got) continue;
+        drawPizzaSlice(dynBatch, pz.x, pz.y + Math.sin(time * 3.4 + pz.phase) * 5.5, pz.z, time * 2.4 + pz.phase);
+      }
+    }
+
+    for (const pt of particles) {
+      const s = pt.size * (pt.life / pt.maxLife);
+      dynBatch.obox(pt.x, pt.y, pt.z, s, s, s, time * 6, time * 4, 0, pt.col, -1);
+    }
+
+    // Anime Speed Lines intensity based on speed & Overdrive!
+    const speedLineAmt = p.dead ? 0 : clamp((spd - 490) / 310 + (p.boostActive > 0 ? 0.55 : 0), 0, 1);
+
+    renderer.renderFrame(mvp, mvpSky, camPos, time, chunks, dynBatch, skyState, speedLineAmt, p.flash);
+
+    // ---- CRISP SQUARE MANGA HUD UPDATES ----
+    elPizzas.textContent = String(p.pizzas);
+    if (p.streak >= 3) { elStreak.textContent = 'x' + p.streak + ' STREAK'; elStreak.classList.add('show'); }
+    else elStreak.classList.remove('show');
+
+    elDist.textContent = p.distance + 'm';
+    if (p.pizzas > bestPizzas) {
+      bestPizzas = p.pizzas;
+      elBest.textContent = String(bestPizzas);
+      try { localStorage.setItem(BEST_KEY, String(bestPizzas)); } catch (_) {}
+    }
+
+    const mph = Math.round(spd * 0.17);
+    elSpeed.textContent = String(mph);
+    elBoostFill.style.width = Math.round(p.boostMeter) + '%';
+    elBoostFill.className = p.boostActive > 0 ? 'overdrive' : (p.boostMeter >= 25 ? 'ready' : '');
+    elBoostLabel.textContent = p.boostActive > 0 ? 'OVERDRIVE!' : (p.boostMeter >= 25 ? 'READY (E)' : Math.round(p.boostMeter) + '%');
+
+    const rl = sim.getRankLetter();
+    elRankLetter.textContent = rl;
+    elRankLetter.className = 'rank-' + rl;
+
+    // Show Run Summary Card shortly after wipeout tumble!
+    if (p.dead && p.deadTimer > 1.05 && !summaryShown) {
+      summaryShown = true;
+      elWipeFlash.classList.remove('show');
+      const isNewBest = p.pizzas > 0 && p.pizzas >= bestPizzas;
+      document.getElementById('sum-reason').textContent = p.deathReason;
+      document.getElementById('sum-pizzas').textContent = String(p.pizzas);
+      document.getElementById('sum-dist').textContent = p.distance + 'm';
+      document.getElementById('sum-speed').textContent = Math.round(p.topSpeed * 0.17) + ' MPH';
+      document.getElementById('sum-zones').textContent = String(p.zonesCleared);
+      document.getElementById('sum-rank').textContent = 'RANK ' + rl;
+      document.getElementById('sum-best-badge').classList.toggle('show', isNewBest);
+      elSummary.classList.add('show');
+    }
+  }
+
+  requestAnimationFrame(frame);
+}
+
+try {
+  if (typeof document !== 'undefined') startGame();
+} catch (err) {
+  const el = typeof document !== 'undefined' && document.getElementById('err');
+  if (el) el.textContent = 'Error starting game: ' + (err && err.stack ? err.stack : String(err));
+  console.error(err);
+}
+})();
+</script>
+</body>
+</html>
